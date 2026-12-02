@@ -293,3 +293,17 @@ func TestVNCURLCarriesNoPassword(t *testing.T) {
 		t.Error("without a clipboard the file is the only place")
 	}
 }
+
+func TestUpStepsCold(t *testing.T) {
+	r := sampleReady()
+	r.Cold = true
+	rows := upSteps(r)
+	for _, row := range rows {
+		if row.Label == "restore" || row.Label == "clock" {
+			t.Errorf("a cold boot has no %s step: %+v", row.Label, rows)
+		}
+	}
+	if len(rows) != 3 || rows[1].Label != "boot" {
+		t.Errorf("rows = %+v", rows)
+	}
+}

@@ -256,6 +256,7 @@ func Up(ctx context.Context, o UpOptions) (ready Ready, err error) {
 	}
 	ready.SSHPort = cfg.SSHPort
 	ready.TotalMs = timer.ms()
+	ready.Cold = o.Cold
 	timer.done(PhaseReady)
 	if err := writeReadyFile(ready); err != nil {
 		return Ready{}, err

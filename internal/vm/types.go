@@ -43,8 +43,10 @@ type Ready struct {
 	TotalMs     int64 `json:"totalMs"`
 	SSHMaster   bool  `json:"sshMaster"`
 	ClockSynced bool  `json:"clockSynced"`
-	SSHPort     int   `json:"sshPort"`
-	VNCPort     int   `json:"vncPort,omitempty"`
+	// Cold is a fresh boot of the base image (no saved state, real clock).
+	Cold    bool `json:"cold,omitempty"`
+	SSHPort int  `json:"sshPort"`
+	VNCPort int  `json:"vncPort,omitempty"`
 	// VNCPassword is random per start and never serialized; it lives in
 	// config.Paths().VNCPassword (0600).
 	VNCPassword string `json:"-"`

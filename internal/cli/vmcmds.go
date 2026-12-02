@@ -27,6 +27,15 @@ const (
 
 // phaseLabel is the live label while a phase runs; OnPhase reports a phase
 // as finished, so the label advances to the one after it.
+// coldPhaseLabel replaces phaseLabel for `up --cold`.
+var coldPhaseLabel = map[vm.Phase]string{
+	"":              "preparing",
+	vm.PhasePrepare: "booting Windows",
+	vm.PhaseRestore: "booting Windows",
+	vm.PhaseSSH:     "ready",
+	vm.PhaseClock:   "ready",
+}
+
 var phaseLabel = map[vm.Phase]string{
 	"":              "preparing",
 	vm.PhasePrepare: "restoring warm state",
@@ -45,6 +54,15 @@ func upSteps(r vm.Ready) []ui.StepRow {
 	ssh := "ssh ready"
 	if r.SSHMaster {
 		ssh = "ssh ready, shared connection"
+	}
+	if r.Cold {
+		// No saved state: QEMU starts, Windows boots from disk with the real
+		// clock, so there is no restore and no clock step.
+		return []ui.StepRow{
+			{Label: "prepare", Detail: "throwaway overlay", D: ms(r.PrepareMs)},
+			{Label: "boot", Detail: "cold boot from disk", D: ms(r.SSHReadyMs - r.PrepareMs)},
+			{Label: "ssh", Detail: ssh, D: ms(r.TotalMs - r.SSHReadyMs)},
+		}
 	}
 	return []ui.StepRow{
 		{Label: "prepare", Detail: "throwaway overlay", D: ms(r.PrepareMs)},
@@ -142,9 +160,13 @@ func (a *app) upLocked(ctx context.Context, opts vm.UpOptions) error {
 // started anything has nothing to tear down: stopping the VM here too
 // could kill one this call never started.
 func (a *app) startVM(ctx context.Context, opts vm.UpOptions) (vm.Ready, error) {
-	step := a.out.Step(phaseLabel[""])
+	labels := phaseLabel
+	if opts.Cold {
+		labels = coldPhaseLabel
+	}
+	step := a.out.Step(labels[""])
 	opts.OnPhase = func(p vm.Phase, _ time.Duration) {
-		if label, ok := phaseLabel[p]; ok {
+		if label, ok := labels[p]; ok {
 			step.SetLabel(label)
 		}
 	}
