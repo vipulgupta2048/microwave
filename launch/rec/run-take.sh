@@ -14,8 +14,16 @@ BIN="$(cd "$S/../../bin" && pwd -P)"
 "$S/tx" set -g window-size manual; "$S/tx" resize-window -t demo -x "$REC_COLS" -y "$REC_ROWS"
 sleep 0.5; "$S/tx" send-keys -t demo "clear" Enter; sleep 0.5
 python3 "$S/grab.py" "$OUT" & G=$!
+# The term take also films the real Windows desktop: QMP screendumps through the CLI, ~2/s, timestamped.
+C=""
+if [ "$2" = term ]; then
+	mkdir -p "$OUT/desktop"
+	( i=0; while [ ! -f "$OUT/STOP" ]; do f=$(printf '%05d.png' $i); ms=$(python3 -c 'import time;print(round(time.time()*1000))')
+	  "$BIN/microwave" -q screenshot -o "$OUT/desktop/$f" >/dev/null 2>&1 && echo "{\"file\":\"$f\",\"ms\":$ms}" >> "$OUT/desktop/frames.jsonl"
+	  i=$((i+1)); sleep 0.4; done ) & C=$!
+fi
 python3 "$S/drive.py" "$OUT" "$2" > "$OUT/drive.log" 2>&1 || echo "WARN: drive.py failed (see drive.log)" >&2
-touch "$OUT/STOP"; wait $G || true
+touch "$OUT/STOP"; wait $G || true; [ -n "$C" ] && wait $C || true
 "$S/tx" kill-server 2>/dev/null || true
 python3 "$S/render.py" "$OUT"
 echo "done: $OUT"

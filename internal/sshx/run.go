@@ -3,8 +3,10 @@ package sshx
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
+	"github.com/vipulgupta2048/microwave/internal/brand"
 	"io"
 	"os"
 	"os/exec"
@@ -216,8 +218,16 @@ func Run(ctx context.Context, command string, o Opts) Result {
 // PowerShell runs a PowerShell script whatever the DefaultShell is; stderr
 // comes back as plain text.
 func PowerShell(ctx context.Context, script string, o Opts) Result {
+	script = "$ProgressPreference='SilentlyContinue';" + script
 	line := fmt.Sprintf("%s -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand %s",
-		powershell, EncodePowerShell("$ProgressPreference='SilentlyContinue';"+script))
+		powershell, EncodePowerShell(script))
+	if len(line) > cmdLineLimit {
+		staged, err := stageScript(ctx, script)
+		if err != nil {
+			return Result{Code: -1, Stderr: err.Error()}
+		}
+		line = fmt.Sprintf("%s -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File %s", powershell, staged)
+	}
 	res := Run(ctx, line, o)
 	res.Stderr = DecodeCLIXML(res.Stderr)
 	return res
@@ -450,4 +460,24 @@ func UploadText(ctx context.Context, guestPath string, data []byte) error {
 	script := uploadScript(guestPath)
 	_, err := PowerShellOK(ctx, script, Opts{Input: uploadPayload(data)})
 	return err
+}
+
+// cmdLineLimit: sshd's DefaultShell is cmd, whose command line tops out at
+// 8191 characters, and -EncodedCommand inflates a script ~2.7x (UTF-16,
+// base64). quiet.ps1 (~3 KB) failed with "The command line is too long".
+const cmdLineLimit = 8000
+
+// stageScript uploads a long script to a .ps1 under the guest exec dir and
+// returns its path. The UTF-8 BOM makes Windows PowerShell 5.1 read it as
+// UTF-8 rather than the ANSI code page.
+func stageScript(ctx context.Context, script string) (string, error) {
+	raw := make([]byte, 6)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	path := fmt.Sprintf(`%s\exec\ps-%x.ps1`, brand.GuestDir, raw)
+	if err := UploadText(ctx, path, []byte("\uFEFF"+script)); err != nil {
+		return "", fmt.Errorf("stage script: %w", err)
+	}
+	return path, nil
 }
