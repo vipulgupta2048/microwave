@@ -29,9 +29,11 @@ const (
 	// were not tested.
 	minQEMUMajor = 11
 	minQEMUMinor = 1
-	// minFreeDiskBytes covers a first build: ISO (~5 GB), downloads, a
-	// 20 GB base image, the warm overlay and the 2.6 GB state file.
-	minFreeDiskBytes = 40 << 30
+	// minFreeDiskBytes covers a first build once the ISO is on disk: a
+	// ~18 GB base image, the warm overlay (~3-4 GB), the 2.6 GB state file
+	// and headroom. isoBytes is added while the ISO still has to come.
+	minFreeDiskBytes = 30 << 30
+	isoBytes         = 9 << 30
 	// minRAMBytes: a 3 GB build guest next to macOS needs headroom.
 	minRAMBytes = 8 << 30
 )
@@ -160,14 +162,20 @@ func nearestExisting(path string) string {
 func checkDisk() Check {
 	home := config.Home()
 	check := Check{Name: "Free disk", Fix: fmt.Sprintf("free space on the volume holding %s, or set %s to a bigger volume", home, config.EnvName("HOME"))}
-	var stat syscall.Statfs_t
-	if err := syscall.Statfs(nearestExisting(home), &stat); err != nil {
+	free, err := freeBytes(home)
+	if err != nil {
 		check.Detail = err.Error()
 		return check
 	}
-	free := stat.Bavail * uint64(stat.Bsize)
-	check.OK = free >= minFreeDiskBytes
-	check.Detail = fmt.Sprintf("%.0f GB free (need %d GB for a first build)", float64(free)/(1<<30), minFreeDiskBytes>>30)
+	need := uint64(minFreeDiskBytes)
+	if _, err := os.Stat(filepath.Join(config.Paths().Downloads, config.WindowsISO.Name)); err != nil {
+		need += isoBytes
+	}
+	if imageBuilt() {
+		need = 0
+	}
+	check.OK = free >= need
+	check.Detail = fmt.Sprintf("%.0f GB free (a first build needs %d GB)", float64(free)/(1<<30), need>>30)
 	if check.OK {
 		check.Fix = ""
 	}
@@ -229,4 +237,19 @@ func checkLowPower() Check {
 		check.Fix = "turn off Low Power Mode in System Settings > Battery for faster restores"
 	}
 	return check
+}
+
+// freeBytes is the space available to us on the volume holding path.
+func freeBytes(path string) (uint64, error) {
+	var stat syscall.Statfs_t
+	if err := syscall.Statfs(nearestExisting(path), &stat); err != nil {
+		return 0, err
+	}
+	return stat.Bavail * uint64(stat.Bsize), nil
+}
+
+// imageBuilt: once the warm state exists, only runs need disk (overlays).
+func imageBuilt() bool {
+	_, err := os.Stat(config.Paths().WarmState)
+	return err == nil
 }

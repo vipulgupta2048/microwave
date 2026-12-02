@@ -225,6 +225,9 @@ func prepareHost(ctx context.Context, memMB int) error {
 func InstallBase(ctx context.Context, isoPath string, p Progress) (err error) {
 	ctx, stop := killOnExit(ctx)
 	defer stop()
+	ctx, unguard := guardDisk(ctx)
+	defer unguard()
+	defer func() { err = diskCause(ctx, err) }()
 	paths := config.Paths()
 	vmConfig := config.VM()
 	if err := prepareHost(ctx, vmConfig.BuildMemMB); err != nil {
@@ -425,6 +428,9 @@ if (-not (Test-Path 'C:\Program Files\Git\bin\bash.exe')) { throw 'git bash miss
 func BuildWarm(ctx context.Context, p Progress) (meta *vm.ImageMeta, err error) {
 	ctx, stop := killOnExit(ctx)
 	defer stop()
+	ctx, unguard := guardDisk(ctx)
+	defer unguard()
+	defer func() { err = diskCause(ctx, err) }()
 	paths := config.Paths()
 	vmConfig := config.VM()
 	if err := prepareHost(ctx, vmConfig.MemMB); err != nil {
@@ -713,4 +719,42 @@ func qemuVersionLine() (string, error) {
 	}
 	line, _, _ := strings.Cut(string(out), "\n")
 	return line, nil
+}
+
+// minBuildFreeBytes is the floor the build keeps free on the host volume.
+// QEMU pauses a guest whose image write hits a full disk, and macOS itself
+// degrades near zero, so the build stops early instead.
+const minBuildFreeBytes = 4 << 30
+
+// ErrDiskLow is the cause when the build stops to keep the host usable.
+var ErrDiskLow = errors.New("the host disk is almost full")
+
+// guardDisk cancels ctx with ErrDiskLow once free space on Home's volume
+// drops under minBuildFreeBytes (checked every 10 s).
+func guardDisk(ctx context.Context) (context.Context, func()) {
+	ctx, cancel := context.WithCancelCause(ctx)
+	go func() {
+		ticker := time.NewTicker(10 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if free, err := freeBytes(config.Home()); err == nil && free < minBuildFreeBytes {
+					cancel(fmt.Errorf("%w (%.1f GB left); stopped the build", ErrDiskLow, float64(free)/(1<<30)))
+					return
+				}
+			}
+		}
+	}()
+	return ctx, func() { cancel(nil) }
+}
+
+// diskCause replaces a cancellation error with the disk guard's reason.
+func diskCause(ctx context.Context, err error) error {
+	if cause := context.Cause(ctx); err != nil && errors.Is(cause, ErrDiskLow) {
+		return cause
+	}
+	return err
 }
