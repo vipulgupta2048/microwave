@@ -64,7 +64,7 @@ type statusOutput struct {
 
 func registerLifecycle(s *sdk.Server) {
 	sdk.AddTool(s, &sdk.Tool{Name: "windows_up",
-		Description: "Start the Windows VM from its saved warm state (about 5-10 s). Safe to call when it is already running. Other tools start it on demand, so calling this is optional."},
+		Description: "Start the Windows VM from its saved warm state (about 2-3 s). Safe to call when it is already running. Other tools start it on demand, so calling this is optional."},
 		up)
 	sdk.AddTool(s, &sdk.Tool{Name: "windows_down",
 		Description: "Stop the Windows VM and discard its state. Refuses while other agents are mid-call unless force is set."},

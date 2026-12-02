@@ -20,7 +20,7 @@ Mac, warm in seconds, through an agent-first interface, for free**.
 | Daytona (Windows) | ✗ cloud | n/a | ✓ | ✓ | partial |
 | E2B / Modal / Morph / Vercel / Fly / microsandbox | ✗ or Linux-only | ✗ | ✓ (Linux) | ✓ | mixed |
 | Windows 365 for Agents | ✗ cloud | n/a | always-on | enterprise | ✗ (~$0.40/h) |
-| **microwave** | ✓ | ✓ native HVF | **✓ restore a running VM, ~5-10 s** | ✓ `--json`, MCP, skill | ✓ |
+| **microwave** | ✓ | ✓ native HVF | **✓ restore a running VM, ~2-3 s** | ✓ `--json`, MCP, skill | ✓ |
 
 Closest threats: **Lima** (added experimental Windows guests in 2.2; ARM64
 listed as future work) and **cua** (great agent API, but slow on Mac and no

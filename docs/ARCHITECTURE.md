@@ -14,7 +14,7 @@ those comments are the hard-won part.
   (`warm.qcow2` + `warm.state`, saved with QMP `migrate` to `file:`). All
   image files are chmod 444 afterwards.
 - `up` restores the warm state onto a throwaway `run/overlay.qcow2` and
-  returns once SSH works (~5-10 s). The VM stays up until `down`, the idle
+  returns once SSH works (~2-3 s). The VM stays up until `down`, the idle
   watchdog (`IDLE_MINUTES`, default 10, no SSH session and no activity), or
   the 4 h lifetime cap. Every `up` starts clean: nothing persists.
 - `exec`, `cp`, `screenshot`, `term ...` auto-start the VM when it is not
