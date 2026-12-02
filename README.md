@@ -5,18 +5,18 @@
 `microwave` runs a real Windows 11 ARM machine on your Apple Silicon Mac.
 It doesn't boot when you ask for it: it *reheats*. `setup` cooks Windows
 once and freezes it mid-run; `microwave up` restores that running,
-logged-in Windows in about 5-10 seconds. Your agent (or you) can run
+logged-in Windows in about 2-3 seconds. Your agent (or you) can run
 commands in cmd, PowerShell, pwsh, Git Bash and WSL, copy files both ways,
 open a real Windows Terminal window, type into it, read the clipboard and
 take screenshots. `microwave down` throws the whole thing away.
 
 ```console
 $ microwave up
-  ✓ prepare              113ms   throwaway overlay
-  ✓ restore              2.5s    warm state loaded
-  ✓ ssh                  2.7s    ssh ready, shared connection
-  ✓ clock                4.6s    synced
-⊞ Windows ready in 9.9s
+  ✓ prepare              166ms   throwaway overlay
+  ✓ restore              1.8s    warm state loaded
+  ✓ ssh                  479ms   ssh ready, shared connection
+  ✓ clock                272ms   synced
+⊞ Windows ready in 2.7s
   ssh  127.0.0.1:42122  user agent
   mcp  microwave mcp
 
@@ -27,27 +27,25 @@ MINGW64_NT-10.0-26300-ARM64
 it works
 ```
 
-That run was in Low Power Mode on an image that still paid a one-time
-~4 s DefaultShell switch in the clock step (see below); fresh images skip it.
 
 It's local, free and offline-capable, and it has an agent-first interface:
 `--json` on every command, an MCP server, and a drop-in agent skill.
 
-## Measured on a 16 GB M-series Mac (macOS 26, QEMU 11.1.3)
+## Measured on a 16 GB M-series Mac in Low Power Mode (macOS 26, QEMU 11.1.3)
 
 | | |
 |---|---|
-| `up` (restore → SSH → clock) | **median 9.4 s** in Low Power Mode, bench of 8 rounds |
-| full round: `up` → `exec` → `down` | **median 12.6 s**, p95 16.8 s (Low Power Mode) |
-| `exec` round trip, VM up | **~0.2-0.3 s** (cmd, Git Bash, WSL); ~1.7 s PowerShell (its own startup) |
-| `down` | ~0.1 s, 0 QEMU processes left in every run |
-| 8 agents in parallel (5 shells) | all finished in < 4 s on one VM |
-| `status` | 29 ms |
-| binary | 19 MB, no runtime |
+| `microwave up` (restore → SSH → clock) | **median 1.7 s**, p95 1.9 s (bench, 10 rounds) |
+| full round: `up` → `exec` → `down` | **median 2.1 s**, p95 2.3 s, 10/10 passed, 0 QEMU left |
+| `exec`, VM up | ~0.3-0.5 s (cmd, Git Bash, WSL); ~1.5-2.2 s (PowerShell, its own startup) |
+| `down` | ~0.14 s |
+| 8 agents in parallel, 5 shells, one VM | 2.75 s for all |
+| `microwave setup`, from the ISO | 30 min (install 24 m 51 s, warm state 5 m 05 s); cold boot to SSH 17.6 s |
+| image on disk | ~12 GB base + ~6 GB warm overlay + 2.6 GB saved state |
+| `status` | 29 ms · binary 19 MB, no runtime |
 
-The bench measured `up` on an image built before the DefaultShell change
-(see [How it's fast](#how-its-fast)), so it includes a one-time ~2-4 s
-switch that fresh images don't pay.
+The bench re-reads the 2.6 GB saved state from the macOS file cache. The
+first `up` after a Mac reboot reads it from disk, so it's slower.
 
 ## Install
 
@@ -70,7 +68,7 @@ microwave setup
 <https://www.microsoft.com/software-download/windows11arm64>; the link is
 per-session, so you paste it, or pass `--iso-file` for an ISO you already
 have. It then verifies and downloads everything else and builds the image
-unattended (30-45 min, live progress, elapsed time only). It only runs
+unattended (about 30 min, live progress, elapsed time only). It only runs
 once.
 
 ## Use

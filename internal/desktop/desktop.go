@@ -105,8 +105,12 @@ func Launch(ctx context.Context, o LaunchOpts) (pid int, err error) {
 	if err != nil {
 		return 0, err
 	}
-	if err := EnsureAgent(ctx); err != nil {
-		return 0, err
+	// One call: the agent must be up, and the starting directory must exist
+	// (a fresh image has no C:\box\work; wt.exe then shows "Could not
+	// access starting directory" and conhost's Start-Process refuses).
+	prep := ensureAgentScript + "\nNew-Item -ItemType Directory -Force -Path " + psQuote(cwd) + " | Out-Null"
+	if _, err := sshx.PowerShellOK(ctx, prep, sshx.Opts{}); err != nil {
+		return 0, fmt.Errorf("prepare desktop: %w", err)
 	}
 	id := fmt.Sprintf("req-%d", time.Now().UnixMilli())
 	script := agentDir + `\` + id + ".cmd"
@@ -288,4 +292,19 @@ func Close(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// psQuote is a PowerShell single-quoted literal (typographic single quotes
+// count as quotes in PowerShell, so they are doubled too).
+func psQuote(s string) string {
+	var b strings.Builder
+	b.WriteByte('\'')
+	for _, r := range s {
+		b.WriteRune(r)
+		if strings.ContainsRune("'‘’‚‛", r) {
+			b.WriteRune(r)
+		}
+	}
+	b.WriteByte('\'')
+	return b.String()
 }

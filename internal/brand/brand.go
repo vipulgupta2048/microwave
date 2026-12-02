@@ -3,10 +3,7 @@
 // product-neutral: renaming the CLI never forces an image rebuild.
 package brand
 
-import (
-	"os"
-	"strings"
-)
+import "strings"
 
 const (
 	// Name is the binary and command name.
@@ -31,26 +28,12 @@ const (
 	HostKeyAlias = "winbox"
 )
 
-// Guest workspace root, account and desktop-agent task. Variables so a
-// development image built with other names can be driven via
-// MICROWAVE_DEV_GUEST_DIR / _USER / _TASK. TEMPORARY: removed once the dev
-// Mac has a freshly built image.
-var (
+// Guest workspace root, account and desktop-agent task.
+const (
 	GuestDir    = `C:\box`
 	GuestUser   = "agent"
 	DesktopTask = "box-desktop-agent"
-	// LegacyGuest is true when any dev override is set: such images still
-	// have PowerShell as sshd's DefaultShell, which up switches to cmd.
-	LegacyGuest = false
 )
-
-func init() {
-	for name, target := range map[string]*string{"DIR": &GuestDir, "USER": &GuestUser, "TASK": &DesktopTask} {
-		if value := os.Getenv(EnvPrefix + "DEV_GUEST_" + name); value != "" {
-			*target, LegacyGuest = value, true
-		}
-	}
-}
 
 // GuestWSLDir is GuestDir as WSL sees it (/mnt/c/box).
 func GuestWSLDir() string {

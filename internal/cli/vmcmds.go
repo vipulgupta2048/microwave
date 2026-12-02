@@ -95,7 +95,7 @@ func (a *app) upCmd() *cobra.Command {
 	var opts vm.UpOptions
 	cmd := &cobra.Command{
 		Use:   "up",
-		Short: "Start Windows from the saved warm state (about 5-10 s)",
+		Short: "Start Windows from the saved warm state (about 2-3 s)",
 		Args:  cobra.NoArgs,
 	}
 	flags := cmd.Flags()

@@ -5,7 +5,7 @@ description: Run Windows-only work (cmd, PowerShell, Git Bash, WSL, .exe files, 
 
 # microwave: a Windows VM for agents
 
-A throwaway Windows 11 ARM VM on this Mac. `up` restores a saved running state in about 5-10 s.
+A throwaway Windows 11 ARM VM on this Mac. `up` restores a saved running state in about 2-3 s (slower right after a Mac reboot).
 Nothing persists between starts. Work lives under `C:\box` in the guest (user `agent`).
 
 ## When to use it

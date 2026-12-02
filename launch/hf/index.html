@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #1E1E40; }
+      #ground { position: absolute; inset: 0; background: #1E1E40; }
+    </style>
+  </head>
+  <body>
+    <div id="main" data-composition-id="main" data-start="0" data-duration="33.0" data-width="1920" data-height="1080">
+      <div id="ground"></div>
+      <div id="race" data-composition-id="race" data-composition-src="compositions/race.html" data-start="0.0" data-duration="5.0" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:2"></div>
+      <div id="title" data-composition-id="title" data-composition-src="compositions/title.html" data-start="5.0" data-duration="2.4" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:3"></div>
+      <div id="shells" data-composition-id="shells" data-composition-src="compositions/shells.html" data-start="7.4" data-duration="7.2" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:4"></div>
+      <div id="term" data-composition-id="term" data-composition-src="compositions/term.html" data-start="14.6" data-duration="6.0" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:5"></div>
+      <div id="status" data-composition-id="status" data-composition-src="compositions/status.html" data-start="20.6" data-duration="3.4" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:6"></div>
+      <div id="down" data-composition-id="down" data-composition-src="compositions/down.html" data-start="24.0" data-duration="3.0" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:7"></div>
+      <div id="claim" data-composition-id="claim" data-composition-src="compositions/claim.html" data-start="27.0" data-duration="2.2" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:8"></div>
+      <div id="end" data-composition-id="end" data-composition-src="compositions/end.html" data-start="29.2" data-duration="3.8" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:9"></div>
+      <audio id="bed" class="clip" data-start="0" data-duration="33.0" data-track-index="3" data-volume="0.55" src="assets/bed.wav"></audio>
+      <audio id="tick0" class="clip" data-start="0.1333" data-duration="0.06" data-track-index="4" data-volume="0.9" src="assets/sfx/tick-1.wav"></audio>
+      <audio id="tick1" class="clip" data-start="0.2533" data-duration="0.06" data-track-index="5" data-volume="0.9" src="assets/sfx/tick-2.wav"></audio>
+      <audio id="tick2" class="clip" data-start="0.3733" data-duration="0.06" data-track-index="6" data-volume="0.9" src="assets/sfx/tick-3.wav"></audio>
+      <audio id="tick3" class="clip" data-start="0.4933" data-duration="0.06" data-track-index="4" data-volume="0.9" src="assets/sfx/tick-1.wav"></audio>
+      <audio id="pop0" class="clip" data-start="2.4333" data-duration="0.14" data-track-index="7" data-volume="0.9" src="assets/sfx/pop-1.wav"></audio>
+      <audio id="tick4" class="clip" data-start="5.5833" data-duration="0.06" data-track-index="5" data-volume="0.9" src="assets/sfx/tick-2.wav"></audio>
+      <audio id="tick5" class="clip" data-start="5.6583" data-duration="0.06" data-track-index="6" data-volume="0.9" src="assets/sfx/tick-3.wav"></audio>
+      <audio id="tick6" class="clip" data-start="5.7333" data-duration="0.06" data-track-index="4" data-volume="0.9" src="assets/sfx/tick-1.wav"></audio>
+      <audio id="tick7" class="clip" data-start="5.8083" data-duration="0.06" data-track-index="5" data-volume="0.9" src="assets/sfx/tick-2.wav"></audio>
+      <audio id="tick8" class="clip" data-start="5.8833" data-duration="0.06" data-track-index="6" data-volume="0.9" src="assets/sfx/tick-3.wav"></audio>
+      <audio id="tick9" class="clip" data-start="5.9583" data-duration="0.06" data-track-index="4" data-volume="0.9" src="assets/sfx/tick-1.wav"></audio>
+      <audio id="tick10" class="clip" data-start="6.0333" data-duration="0.06" data-track-index="5" data-volume="0.9" src="assets/sfx/tick-2.wav"></audio>
+      <audio id="tick11" class="clip" data-start="6.1083" data-duration="0.06" data-track-index="6" data-volume="0.9" src="assets/sfx/tick-3.wav"></audio>
+      <audio id="tick12" class="clip" data-start="6.1833" data-duration="0.06" data-track-index="4" data-volume="0.9" src="assets/sfx/tick-1.wav"></audio>
+      <audio id="tick13" class="clip" data-start="6.2583" data-duration="0.06" data-track-index="5" data-volume="0.9" src="assets/sfx/tick-2.wav"></audio>
+      <audio id="tick14" class="clip" data-start="7.6333" data-duration="0.06" data-track-index="6" data-volume="0.9" src="assets/sfx/tick-3.wav"></audio>
+      <audio id="tick15" class="clip" data-start="7.8333" data-duration="0.06" data-track-index="4" data-volume="0.9" src="assets/sfx/tick-1.wav"></audio>
+      <audio id="tick16" class="clip" data-start="8.0333" data-duration="0.06" data-track-index="5" data-volume="0.9" src="assets/sfx/tick-2.wav"></audio>
+      <audio id="pop1" class="clip" data-start="8.6333" data-duration="0.14" data-track-index="8" data-volume="0.9" src="assets/sfx/pop-2.wav"></audio>
+      <audio id="pop2" class="clip" data-start="9.8333" data-duration="0.14" data-track-index="7" data-volume="0.9" src="assets/sfx/pop-1.wav"></audio>
+      <audio id="pop3" class="clip" data-start="11.0333" data-duration="0.14" data-track-index="8" data-volume="0.9" src="assets/sfx/pop-2.wav"></audio>
+      <audio id="pop4" class="clip" data-start="12.2333" data-duration="0.14" data-track-index="7" data-volume="0.9" src="assets/sfx/pop-1.wav"></audio>
+      <audio id="pop5" class="clip" data-start="13.4333" data-duration="0.14" data-track-index="8" data-volume="0.9" src="assets/sfx/pop-2.wav"></audio>
+      <audio id="tick17" class="clip" data-start="14.7333" data-duration="0.06" data-track-index="6" data-volume="0.9" src="assets/sfx/tick-3.wav"></audio>
+      <audio id="tick18" class="clip" data-start="14.8833" data-duration="0.06" data-track-index="4" data-volume="0.9" src="assets/sfx/tick-1.wav"></audio>
+      <audio id="tick19" class="clip" data-start="15.0333" data-duration="0.06" data-track-index="5" data-volume="0.9" src="assets/sfx/tick-2.wav"></audio>
+      <audio id="pop6" class="clip" data-start="17.9333" data-duration="0.14" data-track-index="7" data-volume="0.9" src="assets/sfx/pop-1.wav"></audio>
+      <audio id="tick20" class="clip" data-start="20.7333" data-duration="0.06" data-track-index="6" data-volume="0.9" src="assets/sfx/tick-3.wav"></audio>
+      <audio id="tick21" class="clip" data-start="20.8833" data-duration="0.06" data-track-index="4" data-volume="0.9" src="assets/sfx/tick-1.wav"></audio>
+      <audio id="pop7" class="clip" data-start="21.5333" data-duration="0.14" data-track-index="8" data-volume="0.9" src="assets/sfx/pop-2.wav"></audio>
+      <audio id="tick22" class="clip" data-start="24.9333" data-duration="0.06" data-track-index="5" data-volume="0.9" src="assets/sfx/tick-2.wav"></audio>
+      <audio id="pop8" class="clip" data-start="25.0333" data-duration="0.14" data-track-index="7" data-volume="0.9" src="assets/sfx/pop-1.wav"></audio>
+      <audio id="tick23" class="clip" data-start="25.0833" data-duration="0.06" data-track-index="6" data-volume="0.9" src="assets/sfx/tick-3.wav"></audio>
+      <audio id="tick24" class="clip" data-start="29.6333" data-duration="0.06" data-track-index="4" data-volume="0.9" src="assets/sfx/tick-1.wav"></audio>
+      <audio id="tick25" class="clip" data-start="29.7133" data-duration="0.06" data-track-index="5" data-volume="0.9" src="assets/sfx/tick-2.wav"></audio>
+      <audio id="tick26" class="clip" data-start="29.7933" data-duration="0.06" data-track-index="6" data-volume="0.9" src="assets/sfx/tick-3.wav"></audio>
+      <audio id="tick27" class="clip" data-start="29.8733" data-duration="0.06" data-track-index="4" data-volume="0.9" src="assets/sfx/tick-1.wav"></audio>
+      <audio id="tick28" class="clip" data-start="29.9533" data-duration="0.06" data-track-index="5" data-volume="0.9" src="assets/sfx/tick-2.wav"></audio>
+      <audio id="tick29" class="clip" data-start="30.0333" data-duration="0.06" data-track-index="6" data-volume="0.9" src="assets/sfx/tick-3.wav"></audio>
+      <audio id="tick30" class="clip" data-start="30.1133" data-duration="0.06" data-track-index="4" data-volume="0.9" src="assets/sfx/tick-1.wav"></audio>
+      <audio id="tick31" class="clip" data-start="30.1933" data-duration="0.06" data-track-index="5" data-volume="0.9" src="assets/sfx/tick-2.wav"></audio>
+      <audio id="tick32" class="clip" data-start="30.2733" data-duration="0.06" data-track-index="6" data-volume="0.9" src="assets/sfx/tick-3.wav"></audio>
+      <audio id="tick33" class="clip" data-start="30.3533" data-duration="0.06" data-track-index="4" data-volume="0.9" src="assets/sfx/tick-1.wav"></audio>
+      <audio id="tick34" class="clip" data-start="30.4333" data-duration="0.06" data-track-index="5" data-volume="0.9" src="assets/sfx/tick-2.wav"></audio>
+      <audio id="tick35" class="clip" data-start="30.5133" data-duration="0.06" data-track-index="6" data-volume="0.9" src="assets/sfx/tick-3.wav"></audio>
+      <audio id="tick36" class="clip" data-start="30.5933" data-duration="0.06" data-track-index="4" data-volume="0.9" src="assets/sfx/tick-1.wav"></audio>
+      <audio id="tick37" class="clip" data-start="30.6733" data-duration="0.06" data-track-index="5" data-volume="0.9" src="assets/sfx/tick-2.wav"></audio>
+      <audio id="tick38" class="clip" data-start="30.7533" data-duration="0.06" data-track-index="6" data-volume="0.9" src="assets/sfx/tick-3.wav"></audio>
+      <audio id="tick39" class="clip" data-start="30.8333" data-duration="0.06" data-track-index="4" data-volume="0.9" src="assets/sfx/tick-1.wav"></audio>
+      <audio id="tick40" class="clip" data-start="30.9133" data-duration="0.06" data-track-index="5" data-volume="0.9" src="assets/sfx/tick-2.wav"></audio>
+      <audio id="pop9" class="clip" data-start="30.9333" data-duration="0.14" data-track-index="8" data-volume="0.9" src="assets/sfx/pop-2.wav"></audio>
+      <audio id="riser" class="clip" data-start="21.6" data-duration="2.4" data-track-index="9" data-volume="0.9" src="assets/sfx/riser.wav"></audio>
+    </div>
+    <script>
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

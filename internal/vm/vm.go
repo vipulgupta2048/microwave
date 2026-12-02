@@ -298,9 +298,6 @@ func bringUp(ctx context.Context, o UpOptions, meta *ImageMeta, ready *Ready, ti
 	timer.done(PhaseSSH)
 
 	if !o.Cold {
-		if brand.LegacyGuest {
-			adoptCmdDefaultShell(ctx)
-		}
 		res := sshx.Run(ctx, clockScript(time.Now()), sshx.Opts{Timeout: 15 * time.Second})
 		ready.ClockSynced = res.Code == 0
 		timer.done(PhaseClock)
@@ -400,13 +397,4 @@ func Ensure(ctx context.Context, purpose string, m lock.Mode, o UpOptions) (rele
 		return nil, nil, errors.Join(err, drop())
 	}
 	return drop, started, nil
-}
-
-// adoptCmdDefaultShell switches a legacy dev image's sshd DefaultShell to
-// cmd (new images are built that way) and restarts the shared connection,
-// which keeps the shell it was opened with. TEMPORARY: see brand.LegacyGuest.
-func adoptCmdDefaultShell(ctx context.Context) {
-	sshx.PowerShell(ctx, `New-ItemProperty -Path 'HKLM:\SOFTWARE\OpenSSH' -Name DefaultShell -Value 'C:\Windows\System32\cmd.exe' -PropertyType String -Force | Out-Null`, sshx.Opts{Timeout: 20 * time.Second})
-	sshx.StopMasters()
-	sshx.StartMaster(ctx)
 }
