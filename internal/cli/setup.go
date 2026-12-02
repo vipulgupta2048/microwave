@@ -153,7 +153,7 @@ func (a *app) setup(ctx context.Context, f setupFlags) error {
 	defer release(nil)
 
 	checks := image.Doctor()
-	if failed := failedChecks(checks); len(failed) > 0 {
+	if failed := blockingChecks(checks); len(failed) > 0 {
 		a.printChecks(checks)
 		return usage(ui.Explain("this Mac is not ready", failed[0].Name+": "+failed[0].Detail, failed[0].Fix))
 	}
@@ -289,4 +289,21 @@ func expandHome(path string) string {
 func interactive() bool {
 	info, err := os.Stdin.Stat()
 	return err == nil && info.Mode()&os.ModeCharDevice != 0
+}
+
+// blockingChecks are the failed checks setup refuses on. With
+// <PREFIX>FORCE=1 a short disk is let through: the build has its own
+// guard that stops before the volume fills (image.ErrDiskLow).
+func blockingChecks(checks []image.Check) []image.Check {
+	failed := failedChecks(checks)
+	if config.Env("FORCE") != "1" {
+		return failed
+	}
+	kept := failed[:0]
+	for _, check := range failed {
+		if check.Name != "Free disk" {
+			kept = append(kept, check)
+		}
+	}
+	return kept
 }
