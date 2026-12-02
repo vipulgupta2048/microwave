@@ -1,6 +1,5 @@
 {
-  "_readme": "Single source of truth for tools/build.py. Every number on screen comes from this file. Values under keys named in _placeholder are NOT from a real take yet: replace them, then run python3 tools/build.py.",
-  "_placeholder": ["numbers", "slots", "race.ready_real_s", "shells", "desktop", "term", "status", "down", "ticks"],
+  "_readme": "Static copy, scene frames and layout choices for tools/build.py. Every footage time, crop and on-screen number is DERIVED from the real takes into assets/derived.json by tools/derive.py (build.py merges derived.json over this file). Run: python3 tools/derive.py && python3 tools/build.py",
   "fps": 30,
   "beat": 0.6,
   "bar": 2.4,
@@ -15,109 +14,26 @@
     {"id": "claim",  "start": 27.0, "dur": 2.2},
     {"id": "end",    "start": 29.2, "dur": 3.8}
   ],
-
-  "numbers": {
-    "_todo": "PLACEHOLDER: fill from the real take (microwave up receipt, microwave down receipt).",
-    "ready_s": "9.9",
-    "down_s": "0.1",
-    "qemu_left": "0"
-  },
-
-  "slots": {
-    "_todo": "PLACEHOLDER: every slot points at the rigtest recording. Replace src/in/out/crop with the real take. crop = [x, y, w, h] in source pixels (1920x1080) shown at 1:1 unless the box is a different width. speed = playback rate. out is checked against the scene length and the build warns when the clip is too short.",
-    "cold":   {"src": "assets/takes/placeholder.mp4", "in": 0.0, "out": 4.0, "speed": 5.5, "crop": [0, 0, 876, 512]},
-    "warm":   {"src": "assets/takes/placeholder.mp4", "in": 0.0, "out": 4.0, "speed": 5.5, "crop": [0, 0, 876, 512]},
-    "shells": {"src": "assets/takes/placeholder.mp4", "in": 0.0, "out": 4.0, "speed": 1.0,
-               "crops": [[0, 0, 1140, 110], [0, 0, 1140, 110], [0, 0, 1140, 110], [0, 0, 1140, 110], [0, 0, 1140, 110]]},
-    "term":   {"src": "assets/takes/placeholder.mp4", "in": 0.0, "out": 4.0, "speed": 1.0, "crop": [0, 0, 1140, 820]},
-    "status": {"src": "assets/takes/placeholder.mp4", "in": 0.0, "out": 4.0, "speed": 1.0, "crop": [0, 0, 1180, 760]},
-    "down":   {"src": "assets/takes/placeholder.mp4", "in": 0.0, "out": 4.0, "speed": 1.0, "crop": [0, 0, 1640, 470]}
-  },
-
-  "race": {
-    "_todo": "PLACEHOLDER numbers. ready_real_s is the real wall-clock time of the warm 'Windows ready'. The video speed is DERIVED: ready_real_s / (land_t - timer_t0), shown as Nx.",
-    "timer_t0": 0.6,
-    "land_t": 2.4,
-    "ready_real_s": 9.9,
-    "cold_wait": "waiting for ssh",
-    "flip_t": 1.7,
-    "pull_t": 3.0,
-    "pull_dur": 0.5
-  },
-
-  "title": {
-    "word": "MICROWAVE",
-    "sub": "real Windows for your agents",
-    "col_rate": 30
-  },
-
-  "shells": {
-    "_todo": "PLACEHOLDER ms. t = scene-local seconds when that lane's receipt lands (the real take's exec round-trip time).",
-    "head": "five shells, one Windows VM",
-    "unicode": "Zoë 测试",
-    "lanes": [
-      {"name": "cmd",        "ms": "99", "t": 1.2},
-      {"name": "powershell", "ms": "99", "t": 2.4},
-      {"name": "pwsh",       "ms": "99", "t": 3.6},
-      {"name": "gitbash",    "ms": "99", "t": 4.8},
-      {"name": "wsl",        "ms": "99", "t": 6.0}
-    ]
-  },
-
-  "desktop": {
-    "_todo": "PLACEHOLDER: one 800x600 PNG repeated. Real take: a folder of QMP screendumps; file + scene-local time (s) each frame starts to show.",
-    "frames": [
-      {"file": "assets/desk/placeholder.png", "t": 0.0},
-      {"file": "assets/desk/placeholder.png", "t": 1.0},
-      {"file": "assets/desk/placeholder.png", "t": 2.0}
-    ]
-  },
-
+  "race": {"flip_t": 1.7, "pull_t": 3.0, "pull_dur": 0.5},
+  "title": {"word": "MICROWAVE", "sub": "real Windows for your agents", "col_rate": 30},
+  "shells": {"head": "five shells, one Windows VM"},
   "term": {
-    "_todo": "PLACEHOLDER: the agent's typed text and the clipboard read-back from the real take.",
     "chip_a": "microwave term type",
     "clip_chip": "microwave term clipboard",
-    "clip": "hello from windows",
-    "switch_t": 3.0,
+    "switch_t": 2.6,
     "move_dur": 0.5,
-    "lane_t": 3.1
+    "desk_pick": {"idx": [0, 9, 16, 18, 19, 21], "t": [0.0, 0.8, 1.5, 1.9, 2.3, 2.6],
+                  "_note": "indices into desktop/frames.jsonl: empty desktop, Windows Terminal open, ready prompt, typing, typed, after Enter. Times are compressed, real_t is the real time."}
   },
-
-  "status": {
-    "_todo": "PLACEHOLDER: counts from the real `microwave status`.",
-    "agents": "3",
-    "exec": "2",
-    "term": "1",
-    "vm": "1",
-    "land_t": 0.9
+  "down": {"big_t": 0.0},
+  "claim": {
+    "line_a_t": 0.0, "line_b_t": 0.6,
+    "bench": {"median_s": "2.1", "rounds": "10", "mode": "Low Power Mode", "mem": "16 GB"}
   },
-
-  "down": {
-    "_todo": "PLACEHOLDER: scene-local seconds of the real receipts.",
-    "big_t": 0.0,
-    "stopped_t": 1.0,
-    "pgrep_t": 1.8
-  },
-
-  "claim": {"line_a_t": 0.0, "line_b_t": 0.6},
-
   "end": {
     "install": "go install github.com/vipulgupta2048/microwave/cmd/microwave@latest",
     "repo": "github.com/vipulgupta2048/microwave",
-    "title_t": 0.0,
-    "type_t": 0.4,
-    "type_rate": 50,
-    "repo_t": 1.7
+    "title_t": 0.0, "type_t": 0.4, "type_rate": 50, "repo_t": 1.7
   },
-
-  "ticks": {
-    "_todo": "PLACEHOLDER: absolute film seconds of typed keys inside the real footage (soft key ticks). Title subtitle and end-card typing ticks are derived by the build.",
-    "footage": [0.1, 0.22, 0.34, 0.46, 7.6, 7.8, 8.0, 14.7, 14.85, 15.0, 20.7, 20.85, 24.9, 25.05]
-  },
-
-  "audio": {
-    "bed_volume": 0.55,
-    "sfx_volume": 0.9,
-    "riser_len": 2.4
-  }
+  "audio": {"bed_volume": 0.55, "sfx_volume": 0.65, "riser_volume": 1.0, "riser_len": 2.4}
 }

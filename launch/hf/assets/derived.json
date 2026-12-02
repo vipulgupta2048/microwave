@@ -1,0 +1,306 @@
+{
+  "clips": {
+    "warm_hook": {
+      "src": "assets/takes/warm_hook.mp4",
+      "dur": 5.0,
+      "take": "warm",
+      "segs": [
+        [
+          2.311,
+          5.0,
+          0.5
+        ]
+      ]
+    },
+    "cold_hook": {
+      "src": "assets/takes/cold_hook.mp4",
+      "dur": 5.0,
+      "take": "cold",
+      "segs": [
+        [
+          2.881,
+          5.0,
+          0.5
+        ]
+      ]
+    },
+    "shell_cmd": {
+      "src": "assets/takes/shell_cmd.mp4",
+      "dur": 7.0,
+      "take": "shells",
+      "segs": [
+        [
+          7.044,
+          7.0,
+          0.5
+        ]
+      ]
+    },
+    "shell_powershell": {
+      "src": "assets/takes/shell_powershell.mp4",
+      "dur": 5.7,
+      "take": "shells",
+      "segs": [
+        [
+          17.468,
+          5.7,
+          0.5
+        ]
+      ]
+    },
+    "shell_pwsh": {
+      "src": "assets/takes/shell_pwsh.mp4",
+      "dur": 4.4,
+      "take": "shells",
+      "segs": [
+        [
+          28.53,
+          4.4,
+          0.5
+        ]
+      ]
+    },
+    "shell_gitbash": {
+      "src": "assets/takes/shell_gitbash.mp4",
+      "dur": 3.1,
+      "take": "shells",
+      "segs": [
+        [
+          36.779,
+          3.1,
+          0.5
+        ]
+      ]
+    },
+    "shell_wsl": {
+      "src": "assets/takes/shell_wsl.mp4",
+      "dur": 1.8,
+      "take": "shells",
+      "segs": [
+        [
+          47.72,
+          1.8,
+          0.5
+        ]
+      ]
+    },
+    "term_mac": {
+      "src": "assets/takes/term_mac.mp4",
+      "dur": 3.4,
+      "take": "term",
+      "segs": [
+        [
+          60.216,
+          0.8,
+          0.5
+        ],
+        [
+          71.248,
+          2.6,
+          0
+        ]
+      ]
+    },
+    "status": {
+      "src": "assets/takes/status.mp4",
+      "dur": 3.4,
+      "take": "status",
+      "segs": [
+        [
+          2.701,
+          3.4,
+          0.5
+        ]
+      ]
+    },
+    "down": {
+      "src": "assets/takes/down.mp4",
+      "dur": 3.0,
+      "take": "down",
+      "segs": [
+        [
+          2.151,
+          1.3,
+          0.5
+        ],
+        [
+          8.622,
+          1.7,
+          0.5
+        ]
+      ]
+    }
+  },
+  "race": {
+    "land_t": 2.58,
+    "ready_real_s": 2.0,
+    "timer_t0": 0.58,
+    "enter_t": 0.519,
+    "cold_enter_t": 0.528
+  },
+  "numbers": {
+    "ready_s": "2.0",
+    "cold_s": "15.2",
+    "down_s": "0.1",
+    "down_ms": "105ms",
+    "qemu_left": "0"
+  },
+  "shells": {
+    "lanes": [
+      {
+        "name": "cmd",
+        "clip": "shell_cmd",
+        "start": 0.2,
+        "enter_t": 0.522,
+        "t": 1.046,
+        "ms": "284ms",
+        "crop": [
+          0,
+          0.0,
+          1920,
+          245.45
+        ]
+      },
+      {
+        "name": "powershell",
+        "clip": "shell_powershell",
+        "start": 1.5,
+        "enter_t": 0.803,
+        "t": 2.337,
+        "ms": "1.9s",
+        "crop": [
+          0,
+          245.45,
+          1920,
+          196.36
+        ]
+      },
+      {
+        "name": "pwsh",
+        "clip": "shell_pwsh",
+        "start": 2.8,
+        "enter_t": 0.839,
+        "t": 3.646,
+        "ms": "829ms",
+        "crop": [
+          0,
+          441.82,
+          1920,
+          147.27
+        ]
+      },
+      {
+        "name": "gitbash",
+        "clip": "shell_gitbash",
+        "start": 4.1,
+        "enter_t": 0.818,
+        "t": 4.94,
+        "ms": "950ms",
+        "crop": [
+          0,
+          589.09,
+          1920,
+          147.27
+        ]
+      },
+      {
+        "name": "wsl",
+        "clip": "shell_wsl",
+        "start": 5.4,
+        "enter_t": 0.822,
+        "t": 6.236,
+        "ms": "409ms",
+        "crop": [
+          0,
+          736.36,
+          1920,
+          147.27
+        ]
+      }
+    ]
+  },
+  "term": {
+    "frames": [
+      {
+        "file": "assets/desk/00000.png",
+        "t": 0.0,
+        "real_t": -0.01
+      },
+      {
+        "file": "assets/desk/00009.png",
+        "t": 0.8,
+        "real_t": 25.54
+      },
+      {
+        "file": "assets/desk/00016.png",
+        "t": 1.5,
+        "real_t": 43.93
+      },
+      {
+        "file": "assets/desk/00018.png",
+        "t": 1.9,
+        "real_t": 49.2
+      },
+      {
+        "file": "assets/desk/00019.png",
+        "t": 2.3,
+        "real_t": 51.86
+      },
+      {
+        "file": "assets/desk/00021.png",
+        "t": 2.6,
+        "real_t": 57.1
+      }
+    ],
+    "mac_start": 2.7,
+    "clip_dur": 3.4000000000000004,
+    "lane_t": 3.8,
+    "crop": [
+      0,
+      589.09,
+      660,
+      98.18
+    ],
+    "clip": "made on Windows, read on the Mac",
+    "type_enter_t": 47.62
+  },
+  "status": {
+    "agents": "2",
+    "who": "exec · exec",
+    "land_t": 0.558,
+    "enter_t": 0.507,
+    "vm": "1",
+    "crop": [
+      0,
+      0,
+      980,
+      245.45
+    ]
+  },
+  "down": {
+    "stopped_t": 1.013,
+    "pgrep_t": 1.857,
+    "down_ms": "105ms",
+    "down_s": "0.1",
+    "crop": [
+      0,
+      0,
+      1366,
+      294.55
+    ]
+  },
+  "ticks": {
+    "footage": [
+      0.519,
+      8.122,
+      9.703,
+      11.039,
+      12.318,
+      13.622,
+      18.12,
+      21.107,
+      24.83,
+      25.807
+    ]
+  }
+}

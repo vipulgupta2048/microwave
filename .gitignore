@@ -3,3 +3,13 @@ bin/
 *.png
 *.mp4
 .DS_Store
+launch/out/
+launch/rec/takes/
+launch/hf/assets/takes/
+launch/hf/assets/desk/
+launch/hf/assets/fonts/
+launch/hf/.hyperframes/
+launch/**/*.wav
+launch/**/*.mp4
+launch/**/*.png
+launch/**/*.jpg

@@ -23,7 +23,8 @@ def screen():
 def type_text(text, cps=16):
     ev('type', text=text)
     for ch in text:
-        subprocess.run(TX + ['send-keys', '-t', 'demo', '-l', ch], check=True)
+        # tmux reads a lone ';' as its own command separator, even with -l.
+        subprocess.run(TX + ['send-keys', '-t', 'demo', '-l', '\\;' if ch == ';' else ch], check=True)
         time.sleep(max(0.025, rng.gauss(1 / cps, 0.015)))
 
 
@@ -62,7 +63,7 @@ TAKES = {
         ("microwave term clipboard", PROMPT),
     ],
     'status': [('microwave status', PROMPT)],
-    'down': [('microwave down', PROMPT), ('pgrep -l qemu || echo "no qemu left"', PROMPT)],
+    'down': [('microwave down', PROMPT), ('pgrep -x qemu-system-aarch64 || echo "no QEMU left"', PROMPT)],
 }
 
 if __name__ == '__main__':

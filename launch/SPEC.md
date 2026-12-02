@@ -17,16 +17,16 @@ MOTION:  enter = power3.out 12 f; move = power2.inOut 15 f; exit = cut (no fades
          yellow underline flash on the receipt line. Title builds column by column at 1 col / frame.
 SHOTS:
   1  0-90 f      HOOK: two lanes side by side, shared timer 00.0 → counts real elapsed. Right lane (warm) lands
-                 "⊞ Windows ready in 9.9s" at its real time (sped 3x, labelled "3x"); left still on "waiting for ssh".
+                 "⊞ Windows ready in 2.0s" at its real time (real time, no speed-up, both lanes labelled "real time"); left (cold) still booting.
   2  90-150 f    Left lane label flips "cold boot: still going"; right lane pulls to full frame (split → one).
   3  150-222 f   REVEAL: MICROWAVE pixel title builds; sub "real Windows for your agents".
   4  222-438 f   PROOF 1: five lanes (cmd, powershell, pwsh, gitbash, wsl) each run a real `microwave exec` line;
-                 each lands with its real ms; "Zoë 测试" round-trips in each.
+                 each lands with its real ms (cmd 284ms, powershell 1.9s, pwsh 829ms, gitbash 950ms, wsl 409ms); "Zoë 测试" round-trips in each.
   5  438-618 f   PROOF 2: the agent opens a real Windows Terminal; real screendump frames show typed keys;
                  `microwave term clipboard` prints the clipboard back on the Mac lane.
-  6  618-720 f   PROOF 3: `microwave status` with 3 agents (2 exec, 1 term) on one VM.
-  7  720-810 f   PAYOFF: `microwave down` → "stopped in 0.1s" then `pgrep qemu` → nothing. Big "0 QEMU left".
-  8  810-876 f   CLAIM: "Ready in 9.9s. Gone in 0.1s." (numbers are the real take's numbers).
+  6  618-720 f   PROOF 3: `microwave status`: 2 agents (exec, exec) on one VM.
+  7  720-810 f   PAYOFF: `microwave down` → "Windows stopped in 105ms" then `pgrep -x qemu-system-aarch64 || echo "no QEMU left"` → "no QEMU left". Big "0 QEMU left".
+  8  810-876 f   CLAIM: "Ready in 2.0s. Gone in 0.1s." with small bench copy: median up→exec→down round 2.1s over 10 rounds, Low Power Mode, 16 GB Mac; cold boot 15.2s.
   9  876-990 f   END CARD: MICROWAVE mark built, install command typed, repo URL; hold 2.5 s.
 BANNED:  glow, particles, gradients, glass cards, three cards in a row, docked logo, fade-up entrances,
          any Windows UI not from a real screendump, any number not from a real take, the words "seamless",

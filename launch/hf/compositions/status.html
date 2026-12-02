@@ -21,19 +21,18 @@
   </style>
   <div id="root" data-composition-id="status" data-width="1920" data-height="1080">
     <div class="layer">
-      <div id="st-L" class="abs" style="left:0;top:0;width:1920px;height:1080px"><div id="st-term" class="box" style="left:60px;top:140px;width:1200px;height:800px;z-index:1;" data-layout-allow-overflow>
+      <div id="st-L" class="abs" style="left:0;top:0;width:1920px;height:1080px"><div id="st-term" class="box" style="left:60px;top:250px;width:1200px;height:480px;z-index:1;" data-layout-allow-overflow>
       <span class="chip">microwave status</span>
-      <div id="status-fx" class="fx" style="left:10px;top:20px;width:1176px;height:760px">
-        <video id="status-vid" class="clip" data-start="0.0" data-duration="3.4" data-track-index="0" data-media-start="0.0" data-playback-rate="1.0" src="assets/takes/placeholder.mp4" style="left:0.0px;top:0.0px;width:1920.0px;height:1080.0px" muted playsinline></video>
+      <div id="status-fx" class="fx" style="left:12px;top:90px;width:1176px;height:295px">
+        <video id="status-vid" class="clip" data-start="0.0" data-duration="3.4" data-track-index="0" src="assets/takes/status.mp4" style="left:0.0px;top:0.0px;width:2304.0px;height:1296.0px" muted playsinline></video>
       </div>
     </div></div>
-      <div id="st-tally" class="box" style="left:1320px;top:140px;width:540px;height:800px;z-index:1;" data-layout-allow-overflow>
+      <div id="st-tally" class="box" style="left:1320px;top:250px;width:540px;height:480px;z-index:1;" data-layout-allow-overflow>
       <span class="chip">one VM</span>
-      <div id="st-n" class="t" style="left:0;top:60px;width:536px;text-align:center;font-size:340px;line-height:360px;font-weight:800;color:#FAD000;opacity:0">3</div>
-      <div id="st-a" class="t" style="left:0;top:430px;width:536px;text-align:center;font-size:64px;line-height:80px;font-weight:700;opacity:0">agents</div>
-      <div id="st-b" class="t" style="left:0;top:540px;width:536px;text-align:center;font-size:40px;line-height:52px;color:#9696C8;opacity:0">2 exec · 1 term</div>
-      <div id="st-c" class="t" style="left:0;top:620px;width:536px;text-align:center;font-size:40px;line-height:52px;opacity:0">on 1 VM</div>
-      <div id="st-ul" class="abs" style="left:150px;top:410px;width:236px;height:6px;background:#FAD000;opacity:0"></div>
+      <div id="st-n" class="t" style="left:0;top:10px;width:536px;text-align:center;font-size:220px;line-height:240px;font-weight:800;color:#FAD000;opacity:0">2</div>
+      <div id="st-a" class="t" style="left:0;top:250px;width:536px;text-align:center;font-size:60px;line-height:70px;font-weight:700;opacity:0">agents</div>
+      <div id="st-b" class="t" style="left:0;top:330px;width:536px;text-align:center;font-size:40px;line-height:52px;color:#9696C8;opacity:0">exec · exec · on 1 VM</div>
+      <div id="st-ul" class="abs" style="left:150px;top:240px;width:236px;height:6px;background:#FAD000;opacity:0"></div>
     </div>
     </div>
   </div>
@@ -42,12 +41,11 @@
       const tl = gsap.timeline({ paused: true });
       
       tl.fromTo("#st-L", { opacity: 0, x: -48 }, { opacity: 1, x: 0, duration: 0.4, ease: "power3.out" }, 0.0);
-      tl.fromTo("#st-n", { opacity: 0, scale: 1.4 }, { opacity: 1, scale: 1, duration: 0.18, ease: "power3.out" }, 0.9);
-      tl.fromTo("#st-a", { opacity: 0, scale: 1.1 }, { opacity: 1, scale: 1, duration: 0.14, ease: "power3.out" }, 0.96);
-      tl.fromTo("#st-b", { opacity: 0, scale: 1.1 }, { opacity: 1, scale: 1, duration: 0.14, ease: "power3.out" }, 1.04);
-      tl.fromTo("#st-c", { opacity: 0, scale: 1.1 }, { opacity: 1, scale: 1, duration: 0.14, ease: "power3.out" }, 1.12);
-      tl.set("#st-ul", { opacity: 1 }, 0.9);
-      tl.set("#st-ul", { opacity: 0 }, 0.9667);
+      tl.fromTo("#st-n", { opacity: 0, scale: 1.4 }, { opacity: 1, scale: 1, duration: 0.18, ease: "power3.out" }, 0.558);
+      tl.fromTo("#st-a", { opacity: 0, scale: 1.1 }, { opacity: 1, scale: 1, duration: 0.14, ease: "power3.out" }, 0.618);
+      tl.fromTo("#st-b", { opacity: 0, scale: 1.1 }, { opacity: 1, scale: 1, duration: 0.14, ease: "power3.out" }, 0.698);
+      tl.set("#st-ul", { opacity: 1 }, 0.558);
+      tl.set("#st-ul", { opacity: 0 }, 0.6247);
       window.__timelines["status"] = tl;
     })();
   </script>

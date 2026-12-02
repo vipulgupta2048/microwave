@@ -23,13 +23,11 @@
     <div id="dn-shake" class="layer" data-layout-allow-overflow>
       <div id="dn-big" class="t" style="left:0;top:110px;width:1920px;text-align:center;font-size:210px;line-height:230px;font-weight:800;opacity:0"><span style="color:#FAD000">0</span> QEMU left</div>
       <div id="dn-bar" class="abs" style="left:300px;top:350px;width:1320px;height:8px;background:#FAD000;opacity:0"></div>
-      <div id="dn-L" class="abs" style="left:0;top:0;width:1920px;height:1080px"><div id="dn-lane" class="box" style="left:120px;top:410px;width:1680px;height:590px;z-index:1;" data-layout-allow-overflow>
+      <div id="dn-L" class="abs" style="left:0;top:0;width:1920px;height:1080px"><div id="dn-lane" class="box" style="left:120px;top:420px;width:1680px;height:414px;z-index:1;" data-layout-allow-overflow>
       <span class="chip">mac · microwave down</span>
-      <div id="down-fx" class="fx" style="left:20px;top:24px;width:1636px;height:470px">
-        <video id="down-vid" class="clip" data-start="0.0" data-duration="3.0" data-track-index="0" data-media-start="0.0" data-playback-rate="1.0" src="assets/takes/placeholder.mp4" style="left:0.0px;top:0.0px;width:1920.0px;height:1080.0px" muted playsinline></video>
+      <div id="down-fx" class="fx" style="left:20px;top:30px;width:1640px;height:354px">
+        <video id="down-vid" class="clip" data-start="0.0" data-duration="3.0" data-track-index="0" src="assets/takes/down.mp4" style="left:0.0px;top:0.0px;width:2305.1245px;height:1296.6325px" muted playsinline></video>
       </div>
-      <div id="dn-st" class="t" style="left:24px;top:506px;font-size:56px;line-height:70px;font-weight:700;opacity:0">stopped <span style="color:#FFFFFF;font-weight:400">in</span> <span style="color:#FAD000;font-weight:800">0.1s</span></div>
-      <div id="dn-pg" class="t" style="left:760px;top:514px;font-size:44px;line-height:56px;color:#9696C8;opacity:0">❯ pgrep qemu  <span style="color:#FFFFFF">→ nothing</span></div>
     </div></div>
     </div>
     <div id="dn-flash" class="layer" style="background:#FAD000;opacity:0;z-index:5"></div>
@@ -47,8 +45,6 @@
       tl.to("#dn-shake", { x: -7, y: 3, duration: 0.04, ease: "none" }, 0.0401);
       tl.to("#dn-shake", { x: 0, y: 0, duration: 0.08, ease: "power2.out" }, 0.0801);
       tl.fromTo("#dn-L", { opacity: 0, x: 0 }, { opacity: 1, x: 0, duration: 0.4, ease: "power3.out" }, 0.0);
-      tl.fromTo("#dn-st", { opacity: 0, scale: 1.35 }, { opacity: 1, scale: 1, duration: 0.16, ease: "power3.out" }, 1.0);
-      tl.fromTo("#dn-pg", { opacity: 0, scale: 1.1 }, { opacity: 1, scale: 1, duration: 0.14, ease: "power3.out" }, 1.8);
       window.__timelines["down"] = tl;
     })();
   </script>

@@ -25,20 +25,20 @@
       <span class="chip">windows · real</span><span class="chip r">microwave term type</span>
       
     </div>
-      <div id="desk-boxB" class="box" style="left:1240px;top:110px;width:600px;height:450px;z-index:1;opacity:0" data-layout-allow-overflow>
+      <div id="desk-boxB" class="box" style="left:60px;top:50px;width:1200px;height:900px;z-index:1;opacity:0" data-layout-allow-overflow>
       <span class="chip">windows · real</span>
       
     </div>
-      <div id="desk-wrap" class="abs" style="left:320px;top:60px;width:1280px;height:960px;z-index:0"><img id="desk-0" class="abs zero" src="assets/desk/placeholder.png" alt="" style="left:0;top:0;width:1280px;height:960px" /><img id="desk-1" class="abs zero" src="assets/desk/placeholder.png" alt="" style="left:0;top:0;width:1280px;height:960px" /><img id="desk-2" class="abs zero" src="assets/desk/placeholder.png" alt="" style="left:0;top:0;width:1280px;height:960px" /></div>
-      <div id="term-mac" class="box" style="left:60px;top:110px;width:1140px;height:890px;z-index:1;opacity:0" data-layout-allow-overflow>
-      <span class="chip">mac · microwave term clipboard</span>
-      <div id="term-fx" class="fx" style="left:20px;top:24px;width:1096px;height:820px">
-        <video id="term-vid" class="clip" data-start="0.0" data-duration="6.0" data-track-index="0" data-media-start="0.0" data-playback-rate="1.0" src="assets/takes/placeholder.mp4" style="left:0.0px;top:0.0px;width:1920.0px;height:1080.0px" muted playsinline></video>
+      <div id="desk-wrap" class="abs" style="left:320px;top:60px;width:1280px;height:960px;z-index:0"><img id="desk-0" class="abs zero" src="assets/desk/00000.png" alt="" style="left:0;top:0;width:1280px;height:960px" /><img id="desk-1" class="abs zero" src="assets/desk/00009.png" alt="" style="left:0;top:0;width:1280px;height:960px" /><img id="desk-2" class="abs zero" src="assets/desk/00016.png" alt="" style="left:0;top:0;width:1280px;height:960px" /><img id="desk-3" class="abs zero" src="assets/desk/00018.png" alt="" style="left:0;top:0;width:1280px;height:960px" /><img id="desk-4" class="abs zero" src="assets/desk/00019.png" alt="" style="left:0;top:0;width:1280px;height:960px" /><img id="desk-5" class="abs zero" src="assets/desk/00021.png" alt="" style="left:0;top:0;width:1280px;height:960px" /></div>
+      <div id="term-mac" class="box" style="left:1290px;top:50px;width:590px;height:127px;z-index:1;opacity:0" data-layout-allow-overflow>
+      <span class="chip">mac · term clipboard</span>
+      <div id="term-fx" class="fx" style="left:14px;top:28px;width:560px;height:83px">
+        <video id="term-vid" class="clip" data-start="2.7" data-duration="3.3" data-track-index="0" src="assets/takes/term_mac.mp4" style="left:0.0px;top:-499.8339px;width:1629.0909px;height:916.3636px" muted playsinline></video>
       </div>
     </div>
-      <div id="term-clip" class="box" style="left:1240px;top:640px;width:600px;height:360px;z-index:1;opacity:0" data-layout-allow-overflow>
+      <div id="term-clip" class="box" style="left:1290px;top:217px;width:590px;height:733px;z-index:1;opacity:0" data-layout-allow-overflow>
       <span class="chip">clipboard · windows → mac</span>
-      <div id="term-cl" class="t" style="left:30px;top:70px;width:540px;font-size:56px;line-height:72px;font-weight:700;white-space:normal;color:#FFFFFF">hello from windows</div><div id="term-ul" class="abs" style="left:30px;top:226px;width:200px;height:6px;background:#FAD000;opacity:0"></div>
+      <div id="term-cl" class="t" style="left:30px;top:120px;width:530px;font-size:62px;line-height:84px;font-weight:700;white-space:normal;color:#FFFFFF">made on Windows, read on the Mac</div><div id="term-ul" class="abs" style="left:30px;top:420px;width:260px;height:6px;background:#FAD000;opacity:0"></div>
     </div>
     </div>
   </div>
@@ -47,17 +47,23 @@
       const tl = gsap.timeline({ paused: true });
       
       tl.set("#desk-0", { opacity: 1 }, 0.0);
-      tl.set("#desk-0", { opacity: 0 }, 1.0);
-      tl.set("#desk-1", { opacity: 1 }, 1.0);
-      tl.set("#desk-1", { opacity: 0 }, 2.0);
-      tl.set("#desk-2", { opacity: 1 }, 2.0);
-      tl.set("#desk-boxA", { opacity: 0 }, 3.0);
-      tl.set("#desk-boxB", { opacity: 1 }, 3.5);
-      tl.fromTo("#desk-wrap", { x: 0, y: 0, scale: 1 }, { x: 920, y: 50, scale: 0.4688, transformOrigin: "0 0", duration: 0.5, ease: "power2.inOut" }, 3.0);
-      tl.fromTo("#term-mac", { opacity: 0, x: -48 }, { opacity: 1, x: 0, duration: 0.4, ease: "power3.out" }, 3.1);
-      tl.fromTo("#term-clip", { opacity: 0, x: 40 }, { opacity: 1, x: 0, duration: 0.4, ease: "power3.out" }, 3.1);
-      tl.set("#term-ul", { opacity: 1 }, 3.3);
-      tl.set("#term-ul", { opacity: 0 }, 3.3667);
+      tl.set("#desk-0", { opacity: 0 }, 0.8);
+      tl.set("#desk-1", { opacity: 1 }, 0.8);
+      tl.set("#desk-1", { opacity: 0 }, 1.5);
+      tl.set("#desk-2", { opacity: 1 }, 1.5);
+      tl.set("#desk-2", { opacity: 0 }, 1.9);
+      tl.set("#desk-3", { opacity: 1 }, 1.9);
+      tl.set("#desk-3", { opacity: 0 }, 2.3);
+      tl.set("#desk-4", { opacity: 1 }, 2.3);
+      tl.set("#desk-4", { opacity: 0 }, 2.6);
+      tl.set("#desk-5", { opacity: 1 }, 2.6);
+      tl.set("#desk-boxA", { opacity: 0 }, 2.6);
+      tl.set("#desk-boxB", { opacity: 1 }, 3.1);
+      tl.fromTo("#desk-wrap", { x: 0, y: 0, scale: 1 }, { x: -260, y: -10, scale: 0.9375, transformOrigin: "0 0", duration: 0.5, ease: "power2.inOut" }, 2.6);
+      tl.fromTo("#term-mac", { opacity: 0, x: -48 }, { opacity: 1, x: 0, duration: 0.4, ease: "power3.out" }, 2.7);
+      tl.fromTo("#term-clip", { opacity: 0, x: 40 }, { opacity: 1, x: 0, duration: 0.4, ease: "power3.out" }, 3.8);
+      tl.set("#term-ul", { opacity: 1 }, 4.0);
+      tl.set("#term-ul", { opacity: 0 }, 4.0667);
       window.__timelines["term"] = tl;
     })();
   </script>

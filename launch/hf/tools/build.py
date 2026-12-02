@@ -12,7 +12,17 @@ import wave
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+def merge(a, b):
+    for k, v in b.items():
+        if isinstance(v, dict) and isinstance(a.get(k), dict):
+            merge(a[k], v)
+        else:
+            a[k] = v
+    return a
+
+
 D = json.load(open(os.path.join(ROOT, "assets", "data.json")))
+merge(D, json.load(open(os.path.join(ROOT, "assets", "derived.json"))))
 SC = {s["id"]: s for s in D["scenes"]}
 TOTAL = D["total"]
 W, H = 1920, 1080
@@ -105,19 +115,15 @@ def lane(i, x, y, w, h, chip="", chip_r="", extra_style="", inner="", z=1):
     </div>"""
 
 
-def footage(p, slot, scene, x, y, w, crop=None, h=None, vstart=0.0):
-    """A crop of a real terminal recording, shown at w / crop_w scale, inside a clipped window at (x, y)
-    relative to its parent. The <video> carries the timing; the wrapper only clips."""
-    s = D["slots"][slot]
-    cx, cy, cw, ch = crop or s["crop"]
+def footage(p, clip, scene, x, y, w, crop, start=0.0):
+    """A crop [x, y, w, h] of a real terminal recording clip (cut by tools/derive.py), scaled to width w, in a
+    clipped window at (x, y) relative to its parent. The <video> carries the timing; the wrapper only clips."""
+    c = D["clips"][clip]
+    cx, cy, cw, ch = crop
     k = w / cw
-    wh = h if h is not None else round(ch * k)
-    dur = SC[scene]["dur"] - vstart
-    need = dur * s.get("speed", 1.0)
-    if s["out"] - s["in"] < need - 0.01:
-        WARN.append(f"slot {slot}: clip {s['out'] - s['in']:.2f}s is shorter than the {need:.2f}s the scene needs (placeholder)")
-    return f"""<div id="{p}-fx" class="fx" style="left:{x}px;top:{y}px;width:{w}px;height:{wh}px">
-        <video id="{p}-vid" class="clip" data-start="{r(vstart)}" data-duration="{r(dur)}" data-track-index="0" data-media-start="{s['in']}" data-playback-rate="{s.get('speed', 1.0)}" src="{s['src']}" style="left:{r(-cx * k)}px;top:{r(-cy * k)}px;width:{r(1920 * k)}px;height:{r(1080 * k)}px" muted playsinline></video>
+    dur = min(c["dur"], SC[scene]["dur"] - start)
+    return f"""<div id="{p}-fx" class="fx" style="left:{x}px;top:{y}px;width:{w}px;height:{round(ch * k)}px">
+        <video id="{p}-vid" class="clip" data-start="{r(start)}" data-duration="{r(dur)}" data-track-index="0" src="{c['src']}" style="left:{r(-cx * k)}px;top:{r(-cy * k)}px;width:{r(1920 * k)}px;height:{r(1080 * k)}px" muted playsinline></video>
       </div>"""
 
 
@@ -160,14 +166,16 @@ def title_word(p, word, tl, t0, rate, ease_y=-22):
 # ---------------------------------------------------------------- race (hook + pull)
 
 def build_race():
-    rc, sl = D["race"], D["slots"]
+    rc = D["race"]
     t0, land = rc["timer_t0"], rc["land_t"]
-    speed = rc["ready_real_s"] / (land - t0)
-    speed_lbl = f"{speed:.1f}x"
-    if abs(sl["warm"]["speed"] - speed) > 0.05 or abs(sl["cold"]["speed"] - speed) > 0.05:
-        WARN.append(f"race: slots.warm/cold speed should be {speed:.2f} (ready_real_s / (land_t - timer_t0)); found {sl['warm']['speed']}/{sl['cold']['speed']}")
     tl = TL()
-    LY, LH, LW, LXL, LXR = 320, 540, 880, 60, 980
+    RH = 1080 / 22
+    LX, LW = 90, 1740
+    k = (LW - 4) / 1890
+    CROP_C = [0, 0, 1890, round(4 * RH, 2)]
+    CROP_W = [0, 0, 1890, round(7 * RH, 2)]
+    CH, WH = round(CROP_C[3] * k) + 36, round(CROP_W[3] * k) + 36 + 88
+    CY, WY = 290, 290 + CH + 40
 
     timer = lane("race-clock", 560, 30, 800, 230, "same clock · real seconds",
                  inner=f'<div id="race-timer" class="t" style="left:0;top:8px;width:800px;text-align:center;font-size:200px;line-height:210px;font-weight:800;color:{YEL}">00.0<span style="font-size:90px;color:{DIM};font-weight:700">s</span></div>')
@@ -175,34 +183,32 @@ def build_race():
       const clk = {{ v: 0 }};
       const tnode = document.getElementById("race-timer").firstChild;
       function showTimer(t) {{
-        const real = Math.max(0, t - {t0}) * {r(speed)};
+        const real = Math.max(0, t - {t0});
         tnode.nodeValue = real.toFixed(1).padStart(4, "0");
       }}
       tl.to(clk, {{ v: 1, duration: {SC['race']['dur']}, ease: "none", onUpdate: function () {{ showTimer(this.time()); }} }}, 0);
       showTimer(0);"""
 
-    left = lane("race-lc", 0, 0, LW, LH,
+    left = lane("race-lc", 0, 0, LW, CH,
                 f'<span id="race-lc-a">cold boot · microwave up --cold</span><span id="race-lc-b" style="position:absolute;left:12px;top:0;opacity:0;color:{INK};background:{BG}">cold boot: still going</span>',
-                speed_lbl,
-                inner=footage("race-cold", "cold", "race", 0, 24, LW - 4, h=LH - 28) +
-                f'<div class="abs" style="left:0;bottom:0;width:{LW - 4}px;height:84px;background:{BG};border-top:2px solid {LINE}"><div class="t" style="left:24px;top:14px;font-size:44px;line-height:56px;color:{DIM}">{esc(rc["cold_wait"])}…</div></div>')
-    right = lane("race-rc", 0, 0, LW, LH, "reheat · microwave up", speed_lbl,
-                 inner=footage("race-warm", "warm", "race", 0, 24, LW - 4, h=LH - 28) +
-                 f'''<div class="abs" style="left:0;bottom:0;width:{LW - 4}px;height:84px;background:{BG};border-top:2px solid {LINE}"></div>
-      <div id="race-rcpt" class="t" style="left:24px;bottom:12px;font-size:46px;line-height:60px;font-weight:700;color:{BLUE};opacity:0;z-index:4">{WIN} Windows ready <span style="color:{INK};font-weight:400">in</span> <span style="color:{YEL};font-weight:800">{NUM['ready_s']}s</span></div>
-      <div id="race-ul" class="abs" style="left:24px;bottom:8px;width:700px;height:6px;background:{YEL};opacity:0;z-index:5"></div>''')
+                "real time",
+                inner=footage("race-cold", "cold_hook", "race", 0, 28, LW - 4, CROP_C))
+    right = lane("race-rc", 0, 0, LW, WH, "reheat · microwave up", "real time",
+                 inner=footage("race-warm", "warm_hook", "race", 0, 28, LW - 4, CROP_W) +
+                 f'''<div id="race-rcpt" class="abs" style="left:0;bottom:0;width:{LW - 4}px;height:84px;background:{BG};border-top:2px solid {LINE};opacity:0;z-index:4"><div class="t" style="left:24px;top:12px;font-size:52px;line-height:60px;font-weight:700;color:{BLUE}">{WIN} Windows ready <span style="color:{INK};font-weight:400">in</span> <span style="color:{YEL};font-weight:800">{NUM['ready_s']}s</span></div></div>
+      <div id="race-ul" class="abs" style="left:24px;bottom:8px;width:760px;height:6px;background:{YEL};opacity:0;z-index:5"></div>''')
     body = f"""    <div class="layer">
       {timer}
-      <div id="race-L" class="abs" style="left:{LXL}px;top:{LY}px;width:{LW}px;height:{LH}px">{left}</div>
-      <div id="race-R" class="abs" style="left:{LXR}px;top:{LY}px;width:{LW}px;height:{LH}px">{right}</div>
+      <div id="race-L" class="abs" style="left:{LX}px;top:{CY}px;width:{LW}px;height:{CH}px">{left}</div>
+      <div id="race-R" class="abs" style="left:{LX}px;top:{WY}px;width:{LW}px;height:{WH}px">{right}</div>
     </div>"""
-    pop(tl, "race-rcpt", land)
+    pop(tl, "race-rcpt", land, 1.0, 0.1)
     flash(tl, "race-ul", land)
     tl.add(f'tl.set("#race-lc-a", {{ opacity: 0 }}, {r(rc["flip_t"])});')
     tl.add(f'tl.set("#race-lc-b", {{ opacity: 1 }}, {r(rc["flip_t"])});')
     pd = rc["pull_dur"]
-    tl.add(f'tl.to("#race-L", {{ x: -1000, duration: {pd}, ease: "power2.inOut" }}, {r(rc["pull_t"])});')
-    tl.add(f'tl.to("#race-R", {{ x: -460, y: 50, scale: 1.3, transformOrigin: "50% 50%", duration: {pd}, ease: "power2.inOut" }}, {r(rc["pull_t"])});')
+    tl.add(f'tl.to("#race-L", {{ x: -2000, duration: {pd}, ease: "power2.inOut" }}, {r(rc["pull_t"])});')
+    tl.add(f'tl.to("#race-R", {{ y: {CY + 30 - WY}, scale: 1.05, transformOrigin: "50% 0%", duration: {pd}, ease: "power2.inOut" }}, {r(rc["pull_t"])});')
     return scene_file("race", body, tl, extra_js=tmr_js)
 
 
@@ -249,25 +255,24 @@ def build_title():
 # ---------------------------------------------------------------- shells
 
 def build_shells():
-    S = D["shells"]
     tl = TL()
-    y0, lh, gap, LX, LW = 140, 150, 24, 120, 1680
+    k = 0.86
+    y, gap, LX, LW = 70, 14, 120, 1680
     lanes = []
-    for n, ln in enumerate(S["lanes"]):
+    for n, ln in enumerate(D["shells"]["lanes"]):
         p = f"sh-{n}"
-        y = y0 + n * (lh + gap)
-        inner = footage(p, "shells", "shells", 24, 20, 1140, crop=D["slots"]["shells"]["crops"][n], h=110) + f"""
-      <div id="{p}-ms" class="t" style="left:1220px;top:34px;font-size:64px;line-height:80px;font-weight:800;color:{YEL};opacity:0">{ln['ms']}<span style="font-size:40px;font-weight:700">ms</span></div>
-      <div id="{p}-u" class="t" style="left:1490px;top:50px;font-size:36px;line-height:46px;color:{INK};opacity:0">✓ {esc(S['unicode'])}</div>
-      <div id="{p}-ul" class="abs" style="left:1220px;top:112px;width:230px;height:6px;background:{YEL};opacity:0"></div>"""
-        lanes.append(f'<div id="{p}-wrap" class="abs" style="left:{LX}px;top:{y}px;width:{LW}px;height:{lh}px">'
-                     + lane(f"{p}-lane", 0, 0, LW, lh, f'<span style="color:{INK};font-weight:700">{ln["name"]}</span>', inner=inner) + "</div>")
-        enter_lane(tl, f"{p}-wrap", 0.0 + n * 0.07)
-        pop(tl, f"{p}-ms", ln["t"])
-        pop(tl, f"{p}-u", ln["t"] + 0.06, 1.15, 0.14)
+        fh = round(ln["crop"][3] * k)
+        lh = fh + 28
+        inner = footage(p, ln["clip"], "shells", 12, 22, round(1920 * k), ln["crop"], start=ln["start"]) + f"""
+      <div id="{p}-ms" class="t" style="right:24px;bottom:6px;font-size:52px;line-height:60px;font-weight:800;color:{YEL};background:{BG};padding-left:14px;opacity:0;z-index:4">✓ {ln['ms']}</div>
+      <div id="{p}-ul" class="abs" style="right:24px;bottom:0;width:200px;height:6px;background:{YEL};opacity:0;z-index:5"></div>"""
+        lanes.append(f'<div id="{p}-wrap" class="abs" style="left:{LX}px;top:{y}px;width:{LW}px;height:{lh}px;opacity:0">'
+                     + lane(f"{p}-lane", 0, 0, LW, lh, f'<span style="color:{INK};font-weight:700">{ln["name"]}</span>', "microwave exec --shell " + ln["name"], inner=inner) + "</div>")
+        tl.add(f'tl.fromTo("#{p}-wrap", {{ opacity: 0, x: -48 }}, {{ opacity: 1, x: 0, duration: 0.4, ease: "power3.out" }}, {r(ln["start"])});')
+        pop(tl, f"{p}-ms", ln["t"], 1.2, 0.14)
         flash(tl, f"{p}-ul", ln["t"])
+        y += lh + gap
     body = f"""    <div class="layer">
-      <div class="t" style="left:0;top:50px;width:{W}px;text-align:center;font-size:38px;line-height:48px;color:{DIM}">{S['head']} · <span style="color:{INK}">{esc(S['unicode'])}</span> round-trips in each</div>
       {''.join(lanes)}
     </div>"""
     return scene_file("shells", body, tl)
@@ -276,29 +281,29 @@ def build_shells():
 # ---------------------------------------------------------------- term (real Windows desktop + clipboard)
 
 def build_term():
-    T, F = D["term"], D["desktop"]["frames"]
+    T, F = D["term"], D["term"]["frames"]
     dur = SC["term"]["dur"]
     tl = TL()
     sw, mv = T["switch_t"], T["move_dur"]
     imgs = []
     for n, f in enumerate(F):
         imgs.append(f'<img id="desk-{n}" class="abs zero" src="{f["file"]}" alt="" style="left:0;top:0;width:1280px;height:960px" />')
-        nxt = F[n + 1]["t"] if n + 1 < len(F) else dur
         tl.add(f'tl.set("#desk-{n}", {{ opacity: 1 }}, {r(f["t"])});')
         if n + 1 < len(F):
-            tl.add(f'tl.set("#desk-{n}", {{ opacity: 0 }}, {r(nxt)});')
-    k = 600 / 1280
+            tl.add(f'tl.set("#desk-{n}", {{ opacity: 0 }}, {r(F[n + 1]["t"])});')
+    k = 1200 / 1280
     boxA = lane("desk-boxA", 320, 60, 1280, 960, "windows · real", T["chip_a"], z=1)
-    boxB = lane("desk-boxB", 1240, 110, 600, round(960 * k), "windows · real", z=1, extra_style="opacity:0")
+    boxB = lane("desk-boxB", 60, 50, 1200, 900, "windows · real", z=1, extra_style="opacity:0")
     tl.add(f'tl.set("#desk-boxA", {{ opacity: 0 }}, {r(sw)});')
     tl.add(f'tl.set("#desk-boxB", {{ opacity: 1 }}, {r(sw + mv)});')
-    tl.add(f'tl.fromTo("#desk-wrap", {{ x: 0, y: 0, scale: 1 }}, {{ x: {1240 - 320}, y: {110 - 60}, scale: {r(k)}, transformOrigin: "0 0", duration: {mv}, ease: "power2.inOut" }}, {r(sw)});')
-    mac = lane("term-mac", 60, 110, 1140, 890, f"mac · {T['clip_chip']}", z=1,
-               inner=footage("term", "term", "term", 20, 24, 1096, h=820, crop=[D["slots"]["term"]["crop"][0], D["slots"]["term"]["crop"][1], 1096, 820]),
-               extra_style="opacity:0")
-    enter_lane(tl, "term-mac", T["switch_t"] + 0.1)
-    clip = lane("term-clip", 1240, 640, 600, 360, "clipboard · windows → mac", z=1, extra_style="opacity:0",
-                inner=f'<div id="term-cl" class="t" style="left:30px;top:70px;width:540px;font-size:56px;line-height:72px;font-weight:700;white-space:normal;color:{INK}">{esc(T["clip"])}</div><div id="term-ul" class="abs" style="left:30px;top:226px;width:200px;height:6px;background:{YEL};opacity:0"></div>')
+    tl.add(f'tl.fromTo("#desk-wrap", {{ x: 0, y: 0, scale: 1 }}, {{ x: {60 - 320}, y: {50 - 60}, scale: {r(k)}, transformOrigin: "0 0", duration: {mv}, ease: "power2.inOut" }}, {r(sw)});')
+    kk = 560 / T["crop"][2]
+    mh = round(T["crop"][3] * kk) + 44
+    mac = lane("term-mac", 1290, 50, 590, mh, f"mac · term clipboard", z=1, extra_style="opacity:0",
+               inner=footage("term", "term_mac", "term", 14, 28, 560, T["crop"], start=T["mac_start"]))
+    enter_lane(tl, "term-mac", T["mac_start"])
+    clip = lane("term-clip", 1290, 50 + mh + 40, 590, 900 - mh - 40, "clipboard · windows → mac", z=1, extra_style="opacity:0",
+                inner=f'<div id="term-cl" class="t" style="left:30px;top:120px;width:530px;font-size:62px;line-height:84px;font-weight:700;white-space:normal;color:{INK}">{esc(T["clip"])}</div><div id="term-ul" class="abs" style="left:30px;top:420px;width:260px;height:6px;background:{YEL};opacity:0"></div>')
     tl.add(f'tl.fromTo("#term-clip", {{ opacity: 0, x: 40 }}, {{ opacity: 1, x: 0, duration: 0.4, ease: "power3.out" }}, {r(T["lane_t"])});')
     flash(tl, "term-ul", T["lane_t"] + 0.2)
     body = f"""    <div class="layer">
@@ -316,21 +321,21 @@ def build_term():
 def build_status():
     S = D["status"]
     tl = TL()
-    left = lane("st-term", 60, 140, 1200, 800, "microwave status",
-                inner=footage("status", "status", "status", 10, 20, 1176, h=760, crop=[D["slots"]["status"]["crop"][0], D["slots"]["status"]["crop"][1], 1176, 760]))
-    right = lane("st-tally", 1320, 140, 540, 800, f'one VM',
-                 inner=f"""<div id="st-n" class="t" style="left:0;top:60px;width:536px;text-align:center;font-size:340px;line-height:360px;font-weight:800;color:{YEL};opacity:0">{S['agents']}</div>
-      <div id="st-a" class="t" style="left:0;top:430px;width:536px;text-align:center;font-size:64px;line-height:80px;font-weight:700;opacity:0">agents</div>
-      <div id="st-b" class="t" style="left:0;top:540px;width:536px;text-align:center;font-size:40px;line-height:52px;color:{DIM};opacity:0">{S['exec']} exec · {S['term']} term</div>
-      <div id="st-c" class="t" style="left:0;top:620px;width:536px;text-align:center;font-size:40px;line-height:52px;opacity:0">on {S['vm']} VM</div>
-      <div id="st-ul" class="abs" style="left:150px;top:410px;width:236px;height:6px;background:{YEL};opacity:0"></div>""")
+    k = 1176 / 980
+    fh = round(S["crop"][3] * k)
+    left = lane("st-term", 60, 250, 1200, 480, "microwave status",
+                inner=footage("status", "status", "status", 12, 90, 1176, S["crop"]))
+    right = lane("st-tally", 1320, 250, 540, 480, "one VM",
+                 inner=f"""<div id="st-n" class="t" style="left:0;top:10px;width:536px;text-align:center;font-size:220px;line-height:240px;font-weight:800;color:{YEL};opacity:0">{S['agents']}</div>
+      <div id="st-a" class="t" style="left:0;top:250px;width:536px;text-align:center;font-size:60px;line-height:70px;font-weight:700;opacity:0">agents</div>
+      <div id="st-b" class="t" style="left:0;top:330px;width:536px;text-align:center;font-size:40px;line-height:52px;color:{DIM};opacity:0">{S['who']} · on {S['vm']} VM</div>
+      <div id="st-ul" class="abs" style="left:150px;top:240px;width:236px;height:6px;background:{YEL};opacity:0"></div>""")
     body = f'    <div class="layer">\n      <div id="st-L" class="abs" style="left:0;top:0;width:{W}px;height:{H}px">{left}</div>\n      {right}\n    </div>'
     enter_lane(tl, "st-L", 0.0)
     t = S["land_t"]
     pop(tl, "st-n", t, 1.4, 0.18)
     pop(tl, "st-a", t + 0.06, 1.1, 0.14)
     pop(tl, "st-b", t + 0.14, 1.1, 0.14)
-    pop(tl, "st-c", t + 0.22, 1.1, 0.14)
     flash(tl, "st-ul", t)
     return scene_file("status", body, tl)
 
@@ -340,10 +345,9 @@ def build_status():
 def build_down():
     Dn = D["down"]
     tl = TL()
-    inner = footage("down", "down", "down", 20, 24, 1636, h=470, crop=[D["slots"]["down"]["crop"][0], D["slots"]["down"]["crop"][1], 1636, 470]) + f"""
-      <div id="dn-st" class="t" style="left:24px;top:506px;font-size:56px;line-height:70px;font-weight:700;opacity:0">stopped <span style="color:{INK};font-weight:400">in</span> <span style="color:{YEL};font-weight:800">{NUM['down_s']}s</span></div>
-      <div id="dn-pg" class="t" style="left:760px;top:514px;font-size:44px;line-height:56px;color:{DIM};opacity:0">❯ pgrep qemu  <span style="color:{INK}">→ nothing</span></div>"""
-    dn = lane("dn-lane", 120, 410, 1680, 590, "mac · microwave down", inner=inner)
+    k = 1640 / 1366
+    inner = footage("down", "down", "down", 20, 30, 1640, Dn["crop"])
+    dn = lane("dn-lane", 120, 420, 1680, round(Dn["crop"][3] * k) + 60, "mac · microwave down", inner=inner)
     big = f'<span style="color:{YEL}">{NUM["qemu_left"]}</span> QEMU left'
     body = f"""    <div id="dn-shake" class="layer" data-layout-allow-overflow>
       <div id="dn-big" class="t" style="left:0;top:110px;width:{W}px;text-align:center;font-size:210px;line-height:230px;font-weight:800;opacity:0">{big}</div>
@@ -361,8 +365,6 @@ def build_down():
     tl.add(f'tl.to("#dn-shake", {{ x: -7, y: 3, duration: 0.04, ease: "none" }}, {r(t + 0.0401)});')
     tl.add(f'tl.to("#dn-shake", {{ x: 0, y: 0, duration: 0.08, ease: "power2.out" }}, {r(t + 0.0801)});')
     enter_lane(tl, "dn-L", 0.0, 0)
-    pop(tl, "dn-st", Dn["stopped_t"])
-    pop(tl, "dn-pg", Dn["pgrep_t"], 1.1, 0.14)
     return scene_file("down", body, tl)
 
 
@@ -370,13 +372,18 @@ def build_down():
 
 def build_claim():
     C = D["claim"]
+    bn = C["bench"]
     tl = TL()
     la = f'Ready in <span style="color:{YEL}">{NUM["ready_s"]}s</span>.'
     lb = f'Gone in <span style="color:{YEL}">{NUM["down_s"]}s</span>.'
-    box = lane("cl-box", 120, 250, 1680, 580, "microwave up · down",
+    box = lane("cl-box", 120, 230, 1680, 620, "microwave up · down",
                inner=f"""<div id="cl-a" class="t" style="left:0;top:70px;width:1676px;text-align:center;font-size:190px;line-height:210px;font-weight:800">{la}</div>
-      <div id="cl-b" class="t" style="left:0;top:290px;width:1676px;text-align:center;font-size:190px;line-height:210px;font-weight:800">{lb}</div>""")
+      <div id="cl-b" class="t" style="left:0;top:270px;width:1676px;text-align:center;font-size:190px;line-height:210px;font-weight:800">{lb}</div>
+      <div id="cl-c" class="t" style="left:0;top:490px;width:1676px;text-align:center;font-size:34px;line-height:44px;color:{DIM}">median up → exec → down round <span style="color:{INK}">{bn['median_s']}s</span> · {bn['rounds']} rounds · {bn['mode']} · {bn['mem']} Mac</div>
+      <div id="cl-d" class="t" style="left:0;top:534px;width:1676px;text-align:center;font-size:34px;line-height:44px;color:{DIM}">cold boot, same Mac: <span style="color:{INK}">{NUM['cold_s']}s</span></div>""")
     body = f'    <div class="layer">\n      {box}\n    </div>'
+    tl.add(f'tl.fromTo("#cl-c", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.2, ease: "power3.out" }}, {0.2});')
+    tl.add(f'tl.fromTo("#cl-d", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.2, ease: "power3.out" }}, {0.2});')
     for i, k in (("cl-a", "line_a_t"), ("cl-b", "line_b_t")):
         t = C[k]
         tl.add(f'tl.fromTo("#{i}", {{ clipPath: "inset(0% 100% 0% 0%)" }}, {{ clipPath: "inset(0% 0% 0% 0%)", duration: 0.3, ease: "power3.out" }}, {r(t)});')
@@ -425,7 +432,6 @@ def audio_tags():
     ev = []  # (abs_time, kind)
     sa = lambda s: SC[s]["start"]
     rc = D["race"]
-    # ticks: footage + title subtitle (every 3rd char) + install typing (every 2nd char)
     for t in D["ticks"]["footage"]:
         ev.append((t, "tick"))
     for n in range(0, len(D["title"]["sub"]), 3):
@@ -433,7 +439,6 @@ def audio_tags():
     E = D["end"]
     for n in range(0, len(E["install"]), 4):
         ev.append((sa("end") + E["type_t"] + n / E["type_rate"], "tick"))
-    # pops: each landing
     ev.append((sa("race") + rc["land_t"], "pop"))
     for ln in D["shells"]["lanes"]:
         ev.append((sa("shells") + ln["t"], "pop"))
@@ -458,7 +463,7 @@ def audio_tags():
         out.append(f'      <audio id="{kind}{n}" class="clip" data-start="{r(st)}" data-duration="{r(d)}" data-track-index="{trk}" data-volume="{a["sfx_volume"]}" src="assets/sfx/{f}"></audio>')
     rl = a["riser_len"]
     hit = sa("down") + D["down"]["big_t"]
-    out.append(f'      <audio id="riser" class="clip" data-start="{r(hit - rl)}" data-duration="{r(rl)}" data-track-index="9" data-volume="{a["sfx_volume"]}" src="assets/sfx/riser.wav"></audio>')
+    out.append(f'      <audio id="riser" class="clip" data-start="{r(hit - rl)}" data-duration="{r(rl)}" data-track-index="9" data-volume="{a["riser_volume"]}" src="assets/sfx/riser.wav"></audio>')
     return "\n".join(out)
 
 

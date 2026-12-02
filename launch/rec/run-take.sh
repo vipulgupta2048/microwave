@@ -10,7 +10,7 @@ export REC_COLS="${REC_COLS:-96}" REC_ROWS="${REC_ROWS:-22}" REC_W="${REC_W:-192
 BIN="$(cd "$S/../../bin" && pwd -P)"
 "$S/tx" kill-server 2>/dev/null || true
 "$S/tx" new-session -d -s demo -x "$REC_COLS" -y "$REC_ROWS" -c /tmp \
-	"env -i HOME=$HOME MICROWAVE_HOME=${MICROWAVE_HOME:-$HOME/.cache/microwave} TERM=tmux-256color COLORTERM=truecolor LANG=en_US.UTF-8 BASH_SILENCE_DEPRECATION_WARNING=1 PATH=$BIN:/opt/homebrew/bin:/usr/bin:/bin PS1='❯ ' bash --noprofile --norc"
+	"env -i HOME=$HOME MICROWAVE_HOME=${MICROWAVE_HOME:-$HOME/.cache/microwave} TERM=tmux-256color COLORTERM=truecolor LANG=en_US.UTF-8 BASH_SILENCE_DEPRECATION_WARNING=1 PATH=$BIN:/opt/homebrew/bin:/usr/bin:/bin PS1='❯ ' bash --noprofile --norc +m"
 "$S/tx" set -g window-size manual; "$S/tx" resize-window -t demo -x "$REC_COLS" -y "$REC_ROWS"
 sleep 0.5; "$S/tx" send-keys -t demo "clear" Enter; sleep 0.5
 python3 "$S/grab.py" "$OUT" & G=$!

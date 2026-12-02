@@ -8,7 +8,7 @@ number does the selling, and race lanes are the reference film's best beat.
 - **Device:** a number lands. **Form:** split screen to one.
 - Two real terminals start at 00.0 at once: `microwave up --cold` (a real cold
   boot) and `microwave up` (a warm restore). The right lane lands "Windows ready
-  in 9.9s" while the left is still booting. Then the agent puts that
+  in 2.0s" while the left is still booting. Then the agent puts that
   Windows to work, and `down` makes it vanish.
 - **First 2 s:** frame 0 shows both lanes with `❯ microwave up --cold` and
   `❯ microwave up` typed and a big shared timer at 00.0. The timer starts on
@@ -16,8 +16,8 @@ number does the selling, and race lanes are the reference film's best beat.
 - **Beats:** race (hook, tension) → MICROWAVE title builds (reveal) → five
   shells race their `exec`, cmd/powershell/pwsh/gitbash/wsl (proof) → an
   agent types into a real Windows Terminal, and the clipboard comes back
-  (proof) → three agents share one VM in `status` (proof) → `down`:
-  "0 QEMU left" (payoff) → "Ready in 9.9s. Gone in 0.1s." (claim) → end
+  (proof) → two agents share one VM in `status` (proof) → `down`:
+  "0 QEMU left" (payoff) → "Ready in 2.0s. Gone in 0.1s." (claim) → end
   card with the install command.
 - **Look:** the reference film's world: navy ground, JetBrains Mono,
   box-drawn chips, pixel-block title with a pink offset shadow, yellow
