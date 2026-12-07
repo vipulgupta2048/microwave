@@ -222,3 +222,14 @@ func TestStageFilePermissionsArePrivate(t *testing.T) {
 		}
 	}
 }
+
+func TestISOPathIsShared(t *testing.T) {
+	t.Setenv("WINDOWS_ISO_DIR", "/tmp/shared-iso")
+	if got := config.ISOPath(); got != "/tmp/shared-iso/"+config.WindowsISO.Name {
+		t.Errorf("ISOPath() = %q", got)
+	}
+	t.Setenv("WINDOWS_ISO_DIR", "")
+	if got := config.ISOPath(); !strings.HasSuffix(got, "/.cache/windows-iso/"+config.WindowsISO.Name) {
+		t.Errorf("default ISOPath() = %q", got)
+	}
+}

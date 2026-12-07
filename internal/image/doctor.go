@@ -168,7 +168,7 @@ func checkDisk() Check {
 		return check
 	}
 	need := uint64(minFreeDiskBytes)
-	if _, err := os.Stat(filepath.Join(config.Paths().Downloads, config.WindowsISO.Name)); err != nil {
+	if _, err := os.Stat(config.ISOPath()); err != nil {
 		need += isoBytes
 	}
 	if imageBuilt() {

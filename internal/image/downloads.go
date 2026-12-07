@@ -39,14 +39,19 @@ func VerifyDownloads(ctx context.Context, isoURL, isoFile string, p Progress) (s
 	if err := os.MkdirAll(paths.Downloads, 0o755); err != nil {
 		return "", fmt.Errorf("create downloads dir: %w", err)
 	}
-	isoPath := filepath.Join(paths.Downloads, config.WindowsISO.Name)
+	isoPath := config.ISOPath()
+	if err := os.MkdirAll(filepath.Dir(isoPath), 0o755); err != nil {
+		return "", fmt.Errorf("create ISO dir: %w", err)
+	}
 	if err := ensureISO(ctx, isoPath, isoURL, isoFile, p); err != nil {
 		return "", err
 	}
 	items := append([]config.Download{config.WindowsISO}, config.Downloads...)
 	for _, item := range items {
 		path := filepath.Join(paths.Downloads, item.Name)
-		if item.Name != config.WindowsISO.Name {
+		if item.Name == config.WindowsISO.Name {
+			path = isoPath
+		} else {
 			if err := ensureFile(ctx, item, path, p); err != nil {
 				return "", err
 			}
@@ -65,8 +70,19 @@ func exists(path string) bool {
 
 func ensureISO(ctx context.Context, isoPath, isoURL, isoFile string, p Progress) error {
 	name := config.WindowsISO.Name
+	private := filepath.Join(config.Paths().Downloads, name)
 	if exists(isoPath) {
+		// The shared copy wins; a private one from before is redundant.
+		_ = os.Remove(private)
 		return nil
+	}
+	// A copy from before the shared location moves there (APFS clone: no
+	// extra disk).
+	if exists(private) {
+		if err := cloneOrCopy(ctx, private, isoPath, name, p); err != nil {
+			return err
+		}
+		return os.Remove(private)
 	}
 	if isoFile != "" {
 		return cloneOrCopy(ctx, isoFile, isoPath, name, p)

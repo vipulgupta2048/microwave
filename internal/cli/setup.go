@@ -228,7 +228,7 @@ func (a *app) resolveISO(f setupFlags) (url, file string, err error) {
 	if f.isoURL != "" || f.isoFile != "" {
 		return f.isoURL, expandHome(f.isoFile), nil
 	}
-	if fileExists(filepath.Join(config.Paths().Downloads, config.WindowsISO.Name)) {
+	if fileExists(config.ISOPath()) {
 		return "", "", nil
 	}
 	if !interactive() {

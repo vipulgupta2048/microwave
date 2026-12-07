@@ -67,7 +67,9 @@ microwave setup
 `setup` checks your Mac and asks for a Windows 11 ARM64 ISO link from
 <https://www.microsoft.com/software-download/windows11arm64>; the link is
 per-session, so you paste it, or pass `--iso-file` for an ISO you already
-have. It then verifies and downloads everything else and builds the image
+have. The ISO lives in one shared place every tool can use,
+`~/.cache/windows-iso/` (or `$WINDOWS_ISO_DIR`); a copy found elsewhere is
+APFS-cloned in, using no extra disk. It then verifies and downloads everything else and builds the image
 unattended (about 30 min, live progress, elapsed time only). It only runs
 once.
 

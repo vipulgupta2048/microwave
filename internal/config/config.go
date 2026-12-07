@@ -217,6 +217,18 @@ var WindowsISO = Download{
 	Note:   "English (United States) row of the hash table on the download page",
 }
 
+// ISOPath is the Windows ISO's one shared location on this Mac, so every
+// tool and agent that needs it finds the same 8.5 GB file instead of a
+// private copy each: $WINDOWS_ISO_DIR, else ~/.cache/windows-iso.
+func ISOPath() string {
+	dir := os.Getenv("WINDOWS_ISO_DIR")
+	if dir == "" {
+		userHome, _ := os.UserHomeDir()
+		dir = filepath.Join(userHome, ".cache", "windows-iso")
+	}
+	return filepath.Join(dir, WindowsISO.Name)
+}
+
 // Downloads are fetched by setup and verified before use.
 var Downloads = []Download{
 	{
