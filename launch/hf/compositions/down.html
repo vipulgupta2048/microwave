@@ -1,0 +1,51 @@
+<template>
+  <style>
+
+@font-face { font-family: 'JBM'; src: url('assets/fonts/JetBrainsMonoNerdFont-Regular.ttf'); font-weight: 400; }
+@font-face { font-family: 'JBM'; src: url('assets/fonts/JetBrainsMonoNerdFont-Bold.ttf'); font-weight: 700; }
+@font-face { font-family: 'JBM'; src: url('assets/fonts/JetBrainsMonoNerdFont-ExtraBold.ttf'); font-weight: 800; }
+
+#root { position: absolute; inset: 0; overflow: hidden; font-family: 'JBM', monospace; color: #FFFFFF; background: #1E1E40; }
+.abs { position: absolute; }
+.layer { position: absolute; inset: 0; z-index: 2; }
+.box { position: absolute; border: 2px solid #4A4A86; }
+.chip { position: absolute; top: -21px; left: 22px; padding: 0 12px; background: #1E1E40; font-size: 28px; line-height: 40px; color: #9696C8; white-space: pre; z-index: 3; }
+.chip.r { left: auto; right: 22px; }
+.fx { position: absolute; overflow: hidden; }
+.fx video { position: absolute; display: block; }
+.t { position: absolute; white-space: pre; }
+.zero { opacity: 0; }
+.tcol { position: absolute; top: 0; width: 30px; height: 150px; }
+.tcol i { position: absolute; left: 0; width: 30px; height: 30px; background: #FFFFFF; box-shadow: 7px 7px 0 #FF628C; }
+
+  </style>
+  <div id="root" data-composition-id="down" data-width="1920" data-height="1080">
+    <div id="dn-shake" class="layer" data-layout-allow-overflow>
+      <div id="dn-big" class="t" style="left:0;top:110px;width:1920px;text-align:center;font-size:210px;line-height:230px;font-weight:800;opacity:0"><span style="color:#FAD000">0</span> QEMU left</div>
+      <div id="dn-bar" class="abs" style="left:300px;top:350px;width:1320px;height:8px;background:#FAD000;opacity:0"></div>
+      <div id="dn-L" class="abs" style="left:0;top:0;width:1920px;height:1080px"><div id="dn-lane" class="box" style="left:120px;top:420px;width:1680px;height:414px;z-index:1;" data-layout-allow-overflow>
+      <span class="chip">mac · microwave down</span>
+      <div id="down-fx" class="fx" style="left:20px;top:30px;width:1640px;height:354px">
+        <video id="down-vid" class="clip" data-start="0.0" data-duration="3.0" data-track-index="0" src="assets/takes/down.mp4" style="left:0.0px;top:0.0px;width:2305.1245px;height:1296.6325px" muted playsinline></video>
+      </div>
+    </div></div>
+    </div>
+    <div id="dn-flash" class="layer" style="background:#FAD000;opacity:0;z-index:5"></div>
+  </div>
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      
+      tl.fromTo("#dn-big", { opacity: 0, scale: 1.25 }, { opacity: 1, scale: 1, duration: 0.18, ease: "power3.out" }, 0.0);
+      tl.set("#dn-bar", { opacity: 1 }, 0.0);
+      tl.set("#dn-flash", { opacity: 0.3 }, 0.0);
+      tl.set("#dn-flash", { opacity: 0 }, 0.07);
+      tl.set("#dn-shake", { x: -14, y: 5 }, 0.0);
+      tl.to("#dn-shake", { x: 11, y: -4, duration: 0.04, ease: "none" }, 0.0001);
+      tl.to("#dn-shake", { x: -7, y: 3, duration: 0.04, ease: "none" }, 0.0401);
+      tl.to("#dn-shake", { x: 0, y: 0, duration: 0.08, ease: "power2.out" }, 0.0801);
+      tl.fromTo("#dn-L", { opacity: 0, x: 0 }, { opacity: 1, x: 0, duration: 0.4, ease: "power3.out" }, 0.0);
+      window.__timelines["down"] = tl;
+    })();
+  </script>
+</template>

@@ -1,0 +1,5 @@
+#!/bin/bash
+# tmux on this harness's own socket: ./tx <tmux args>
+S="$(cd "$(dirname "$0")" && pwd -P)"
+. "$S/lv-env.sh"
+exec tmux -u -L "$LV_SOCK" -f "$S/tmux.conf" "$@"

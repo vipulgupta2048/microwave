@@ -1,0 +1,220 @@
+<template>
+  <style>
+
+@font-face { font-family: 'JBM'; src: url('assets/fonts/JetBrainsMonoNerdFont-Regular.ttf'); font-weight: 400; }
+@font-face { font-family: 'JBM'; src: url('assets/fonts/JetBrainsMonoNerdFont-Bold.ttf'); font-weight: 700; }
+@font-face { font-family: 'JBM'; src: url('assets/fonts/JetBrainsMonoNerdFont-ExtraBold.ttf'); font-weight: 800; }
+
+#root { position: absolute; inset: 0; overflow: hidden; font-family: 'JBM', monospace; color: #FFFFFF; background: #1E1E40; }
+.abs { position: absolute; }
+.layer { position: absolute; inset: 0; z-index: 2; }
+.box { position: absolute; border: 2px solid #4A4A86; }
+.chip { position: absolute; top: -21px; left: 22px; padding: 0 12px; background: #1E1E40; font-size: 28px; line-height: 40px; color: #9696C8; white-space: pre; z-index: 3; }
+.chip.r { left: auto; right: 22px; }
+.fx { position: absolute; overflow: hidden; }
+.fx video { position: absolute; display: block; }
+.t { position: absolute; white-space: pre; }
+.zero { opacity: 0; }
+.tcol { position: absolute; top: 0; width: 30px; height: 150px; }
+.tcol i { position: absolute; left: 0; width: 30px; height: 30px; background: #FFFFFF; box-shadow: 7px 7px 0 #FF628C; }
+
+  </style>
+  <div id="root" data-composition-id="end" data-width="1920" data-height="1080">
+    <div class="layer">
+      <div id="end-word" class="abs" style="left:270px;top:170px;width:1380px;height:150px"><div id="end-col-0" class="tcol zero" style="left:0px"><i style="top:0px"></i><i style="top:30px"></i><i style="top:60px"></i><i style="top:90px"></i><i style="top:120px"></i></div><div id="end-col-1" class="tcol zero" style="left:30px"><i style="top:30px"></i></div><div id="end-col-2" class="tcol zero" style="left:60px"><i style="top:60px"></i></div><div id="end-col-3" class="tcol zero" style="left:90px"><i style="top:30px"></i></div><div id="end-col-4" class="tcol zero" style="left:120px"><i style="top:0px"></i><i style="top:30px"></i><i style="top:60px"></i><i style="top:90px"></i><i style="top:120px"></i></div><div id="end-col-6" class="tcol zero" style="left:180px"><i style="top:0px"></i><i style="top:120px"></i></div><div id="end-col-7" class="tcol zero" style="left:210px"><i style="top:0px"></i><i style="top:30px"></i><i style="top:60px"></i><i style="top:90px"></i><i style="top:120px"></i></div><div id="end-col-8" class="tcol zero" style="left:240px"><i style="top:0px"></i><i style="top:30px"></i><i style="top:60px"></i><i style="top:90px"></i><i style="top:120px"></i></div><div id="end-col-9" class="tcol zero" style="left:270px"><i style="top:0px"></i><i style="top:120px"></i></div><div id="end-col-11" class="tcol zero" style="left:330px"><i style="top:30px"></i><i style="top:60px"></i><i style="top:90px"></i></div><div id="end-col-12" class="tcol zero" style="left:360px"><i style="top:0px"></i><i style="top:120px"></i></div><div id="end-col-13" class="tcol zero" style="left:390px"><i style="top:0px"></i><i style="top:120px"></i></div><div id="end-col-14" class="tcol zero" style="left:420px"><i style="top:0px"></i><i style="top:120px"></i></div><div id="end-col-16" class="tcol zero" style="left:480px"><i style="top:0px"></i><i style="top:30px"></i><i style="top:60px"></i><i style="top:90px"></i><i style="top:120px"></i></div><div id="end-col-17" class="tcol zero" style="left:510px"><i style="top:0px"></i><i style="top:60px"></i></div><div id="end-col-18" class="tcol zero" style="left:540px"><i style="top:0px"></i><i style="top:60px"></i><i style="top:90px"></i></div><div id="end-col-19" class="tcol zero" style="left:570px"><i style="top:30px"></i><i style="top:120px"></i></div><div id="end-col-21" class="tcol zero" style="left:630px"><i style="top:30px"></i><i style="top:60px"></i><i style="top:90px"></i></div><div id="end-col-22" class="tcol zero" style="left:660px"><i style="top:0px"></i><i style="top:120px"></i></div><div id="end-col-23" class="tcol zero" style="left:690px"><i style="top:0px"></i><i style="top:120px"></i></div><div id="end-col-24" class="tcol zero" style="left:720px"><i style="top:30px"></i><i style="top:60px"></i><i style="top:90px"></i></div><div id="end-col-26" class="tcol zero" style="left:780px"><i style="top:0px"></i><i style="top:30px"></i><i style="top:60px"></i><i style="top:90px"></i><i style="top:120px"></i></div><div id="end-col-27" class="tcol zero" style="left:810px"><i style="top:90px"></i></div><div id="end-col-28" class="tcol zero" style="left:840px"><i style="top:60px"></i></div><div id="end-col-29" class="tcol zero" style="left:870px"><i style="top:90px"></i></div><div id="end-col-30" class="tcol zero" style="left:900px"><i style="top:0px"></i><i style="top:30px"></i><i style="top:60px"></i><i style="top:90px"></i><i style="top:120px"></i></div><div id="end-col-32" class="tcol zero" style="left:960px"><i style="top:30px"></i><i style="top:60px"></i><i style="top:90px"></i><i style="top:120px"></i></div><div id="end-col-33" class="tcol zero" style="left:990px"><i style="top:0px"></i><i style="top:60px"></i></div><div id="end-col-34" class="tcol zero" style="left:1020px"><i style="top:0px"></i><i style="top:60px"></i></div><div id="end-col-35" class="tcol zero" style="left:1050px"><i style="top:30px"></i><i style="top:60px"></i><i style="top:90px"></i><i style="top:120px"></i></div><div id="end-col-37" class="tcol zero" style="left:1110px"><i style="top:0px"></i><i style="top:30px"></i><i style="top:60px"></i><i style="top:90px"></i></div><div id="end-col-38" class="tcol zero" style="left:1140px"><i style="top:120px"></i></div><div id="end-col-39" class="tcol zero" style="left:1170px"><i style="top:120px"></i></div><div id="end-col-40" class="tcol zero" style="left:1200px"><i style="top:0px"></i><i style="top:30px"></i><i style="top:60px"></i><i style="top:90px"></i></div><div id="end-col-42" class="tcol zero" style="left:1260px"><i style="top:0px"></i><i style="top:30px"></i><i style="top:60px"></i><i style="top:90px"></i><i style="top:120px"></i></div><div id="end-col-43" class="tcol zero" style="left:1290px"><i style="top:0px"></i><i style="top:60px"></i><i style="top:120px"></i></div><div id="end-col-44" class="tcol zero" style="left:1320px"><i style="top:0px"></i><i style="top:60px"></i><i style="top:120px"></i></div><div id="end-col-45" class="tcol zero" style="left:1350px"><i style="top:0px"></i><i style="top:120px"></i></div></div>
+      <div id="end-cmd-box" class="box" style="left:120px;top:400px;width:1680px;height:130px;z-index:1;" data-layout-allow-overflow>
+      <span class="chip">install</span>
+      <div class="t" style="left:10.0px;top:30px;font-size:40px;line-height:64px;font-weight:700"><span style="color:#FF628C">❯ </span><span style="position:relative"><span id="end-c-0" style="opacity:0">g</span><span id="end-c-1" style="opacity:0">o</span><span id="end-c-2" style="opacity:0"> </span><span id="end-c-3" style="opacity:0">i</span><span id="end-c-4" style="opacity:0">n</span><span id="end-c-5" style="opacity:0">s</span><span id="end-c-6" style="opacity:0">t</span><span id="end-c-7" style="opacity:0">a</span><span id="end-c-8" style="opacity:0">l</span><span id="end-c-9" style="opacity:0">l</span><span id="end-c-10" style="opacity:0"> </span><span id="end-c-11" style="opacity:0">g</span><span id="end-c-12" style="opacity:0">i</span><span id="end-c-13" style="opacity:0">t</span><span id="end-c-14" style="opacity:0">h</span><span id="end-c-15" style="opacity:0">u</span><span id="end-c-16" style="opacity:0">b</span><span id="end-c-17" style="opacity:0">.</span><span id="end-c-18" style="opacity:0">c</span><span id="end-c-19" style="opacity:0">o</span><span id="end-c-20" style="opacity:0">m</span><span id="end-c-21" style="opacity:0">/</span><span id="end-c-22" style="opacity:0">v</span><span id="end-c-23" style="opacity:0">i</span><span id="end-c-24" style="opacity:0">p</span><span id="end-c-25" style="opacity:0">u</span><span id="end-c-26" style="opacity:0">l</span><span id="end-c-27" style="opacity:0">g</span><span id="end-c-28" style="opacity:0">u</span><span id="end-c-29" style="opacity:0">p</span><span id="end-c-30" style="opacity:0">t</span><span id="end-c-31" style="opacity:0">a</span><span id="end-c-32" style="opacity:0">2</span><span id="end-c-33" style="opacity:0">0</span><span id="end-c-34" style="opacity:0">4</span><span id="end-c-35" style="opacity:0">8</span><span id="end-c-36" style="opacity:0">/</span><span id="end-c-37" style="opacity:0">m</span><span id="end-c-38" style="opacity:0">i</span><span id="end-c-39" style="opacity:0">c</span><span id="end-c-40" style="opacity:0">r</span><span id="end-c-41" style="opacity:0">o</span><span id="end-c-42" style="opacity:0">w</span><span id="end-c-43" style="opacity:0">a</span><span id="end-c-44" style="opacity:0">v</span><span id="end-c-45" style="opacity:0">e</span><span id="end-c-46" style="opacity:0">/</span><span id="end-c-47" style="opacity:0">c</span><span id="end-c-48" style="opacity:0">m</span><span id="end-c-49" style="opacity:0">d</span><span id="end-c-50" style="opacity:0">/</span><span id="end-c-51" style="opacity:0">m</span><span id="end-c-52" style="opacity:0">i</span><span id="end-c-53" style="opacity:0">c</span><span id="end-c-54" style="opacity:0">r</span><span id="end-c-55" style="opacity:0">o</span><span id="end-c-56" style="opacity:0">w</span><span id="end-c-57" style="opacity:0">a</span><span id="end-c-58" style="opacity:0">v</span><span id="end-c-59" style="opacity:0">e</span><span id="end-c-60" style="opacity:0">@</span><span id="end-c-61" style="opacity:0">l</span><span id="end-c-62" style="opacity:0">a</span><span id="end-c-63" style="opacity:0">t</span><span id="end-c-64" style="opacity:0">e</span><span id="end-c-65" style="opacity:0">s</span><span id="end-c-66" style="opacity:0">t</span><span id="end-cur" class="abs" style="left:0;top:6px;width:24px;height:50px;background:#FFFFFF"></span></span></div>
+    </div>
+      <div id="end-repo-box" class="box" style="left:120px;top:590px;width:1680px;height:130px;z-index:1;" data-layout-allow-overflow>
+      <span class="chip">repo</span>
+      <div id="end-repo" class="t" style="left:0;top:28px;width:1676px;text-align:center;font-size:56px;line-height:72px;font-weight:700;color:#FAD000;opacity:0">github.com/vipulgupta2048/microwave</div>
+    </div>
+      <div class="t" style="left:0;top:790px;width:1920px;text-align:center;font-size:34px;line-height:44px;color:#9696C8"><span style="color:#4CC2FF"></span> real Windows 11 on your Mac · local, free, offline-capable</div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      
+      tl.fromTo("#end-col-0", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.0);
+      tl.fromTo("#end-col-1", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.0333);
+      tl.fromTo("#end-col-2", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.0667);
+      tl.fromTo("#end-col-3", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.1);
+      tl.fromTo("#end-col-4", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.1333);
+      tl.fromTo("#end-col-6", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.2);
+      tl.fromTo("#end-col-7", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.2333);
+      tl.fromTo("#end-col-8", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.2667);
+      tl.fromTo("#end-col-9", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.3);
+      tl.fromTo("#end-col-11", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.3667);
+      tl.fromTo("#end-col-12", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.4);
+      tl.fromTo("#end-col-13", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.4333);
+      tl.fromTo("#end-col-14", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.4667);
+      tl.fromTo("#end-col-16", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.5333);
+      tl.fromTo("#end-col-17", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.5667);
+      tl.fromTo("#end-col-18", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.6);
+      tl.fromTo("#end-col-19", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.6333);
+      tl.fromTo("#end-col-21", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.7);
+      tl.fromTo("#end-col-22", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.7333);
+      tl.fromTo("#end-col-23", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.7667);
+      tl.fromTo("#end-col-24", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.8);
+      tl.fromTo("#end-col-26", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.8667);
+      tl.fromTo("#end-col-27", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.9);
+      tl.fromTo("#end-col-28", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.9333);
+      tl.fromTo("#end-col-29", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 0.9667);
+      tl.fromTo("#end-col-30", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 1.0);
+      tl.fromTo("#end-col-32", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 1.0667);
+      tl.fromTo("#end-col-33", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 1.1);
+      tl.fromTo("#end-col-34", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 1.1333);
+      tl.fromTo("#end-col-35", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 1.1667);
+      tl.fromTo("#end-col-37", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 1.2333);
+      tl.fromTo("#end-col-38", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 1.2667);
+      tl.fromTo("#end-col-39", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 1.3);
+      tl.fromTo("#end-col-40", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 1.3333);
+      tl.fromTo("#end-col-42", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 1.4);
+      tl.fromTo("#end-col-43", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 1.4333);
+      tl.fromTo("#end-col-44", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 1.4667);
+      tl.fromTo("#end-col-45", { opacity: 0, y: -22 }, { opacity: 1, y: 0, duration: 0.09, ease: "power3.out" }, 1.5);
+      tl.to("#end-word", { scale: 1.05, duration: 0.05, ease: "power2.out" }, 1.59);
+      tl.to("#end-word", { scale: 1, duration: 0.3, ease: "back.out(3)" }, 1.64);
+      tl.set("#end-c-0", { opacity: 1 }, 0.4);
+      tl.set("#end-c-1", { opacity: 1 }, 0.42);
+      tl.set("#end-c-2", { opacity: 1 }, 0.44);
+      tl.set("#end-c-3", { opacity: 1 }, 0.46);
+      tl.set("#end-c-4", { opacity: 1 }, 0.48);
+      tl.set("#end-c-5", { opacity: 1 }, 0.5);
+      tl.set("#end-c-6", { opacity: 1 }, 0.52);
+      tl.set("#end-c-7", { opacity: 1 }, 0.54);
+      tl.set("#end-c-8", { opacity: 1 }, 0.56);
+      tl.set("#end-c-9", { opacity: 1 }, 0.58);
+      tl.set("#end-c-10", { opacity: 1 }, 0.6);
+      tl.set("#end-c-11", { opacity: 1 }, 0.62);
+      tl.set("#end-c-12", { opacity: 1 }, 0.64);
+      tl.set("#end-c-13", { opacity: 1 }, 0.66);
+      tl.set("#end-c-14", { opacity: 1 }, 0.68);
+      tl.set("#end-c-15", { opacity: 1 }, 0.7);
+      tl.set("#end-c-16", { opacity: 1 }, 0.72);
+      tl.set("#end-c-17", { opacity: 1 }, 0.74);
+      tl.set("#end-c-18", { opacity: 1 }, 0.76);
+      tl.set("#end-c-19", { opacity: 1 }, 0.78);
+      tl.set("#end-c-20", { opacity: 1 }, 0.8);
+      tl.set("#end-c-21", { opacity: 1 }, 0.82);
+      tl.set("#end-c-22", { opacity: 1 }, 0.84);
+      tl.set("#end-c-23", { opacity: 1 }, 0.86);
+      tl.set("#end-c-24", { opacity: 1 }, 0.88);
+      tl.set("#end-c-25", { opacity: 1 }, 0.9);
+      tl.set("#end-c-26", { opacity: 1 }, 0.92);
+      tl.set("#end-c-27", { opacity: 1 }, 0.94);
+      tl.set("#end-c-28", { opacity: 1 }, 0.96);
+      tl.set("#end-c-29", { opacity: 1 }, 0.98);
+      tl.set("#end-c-30", { opacity: 1 }, 1.0);
+      tl.set("#end-c-31", { opacity: 1 }, 1.02);
+      tl.set("#end-c-32", { opacity: 1 }, 1.04);
+      tl.set("#end-c-33", { opacity: 1 }, 1.06);
+      tl.set("#end-c-34", { opacity: 1 }, 1.08);
+      tl.set("#end-c-35", { opacity: 1 }, 1.1);
+      tl.set("#end-c-36", { opacity: 1 }, 1.12);
+      tl.set("#end-c-37", { opacity: 1 }, 1.14);
+      tl.set("#end-c-38", { opacity: 1 }, 1.16);
+      tl.set("#end-c-39", { opacity: 1 }, 1.18);
+      tl.set("#end-c-40", { opacity: 1 }, 1.2);
+      tl.set("#end-c-41", { opacity: 1 }, 1.22);
+      tl.set("#end-c-42", { opacity: 1 }, 1.24);
+      tl.set("#end-c-43", { opacity: 1 }, 1.26);
+      tl.set("#end-c-44", { opacity: 1 }, 1.28);
+      tl.set("#end-c-45", { opacity: 1 }, 1.3);
+      tl.set("#end-c-46", { opacity: 1 }, 1.32);
+      tl.set("#end-c-47", { opacity: 1 }, 1.34);
+      tl.set("#end-c-48", { opacity: 1 }, 1.36);
+      tl.set("#end-c-49", { opacity: 1 }, 1.38);
+      tl.set("#end-c-50", { opacity: 1 }, 1.4);
+      tl.set("#end-c-51", { opacity: 1 }, 1.42);
+      tl.set("#end-c-52", { opacity: 1 }, 1.44);
+      tl.set("#end-c-53", { opacity: 1 }, 1.46);
+      tl.set("#end-c-54", { opacity: 1 }, 1.48);
+      tl.set("#end-c-55", { opacity: 1 }, 1.5);
+      tl.set("#end-c-56", { opacity: 1 }, 1.52);
+      tl.set("#end-c-57", { opacity: 1 }, 1.54);
+      tl.set("#end-c-58", { opacity: 1 }, 1.56);
+      tl.set("#end-c-59", { opacity: 1 }, 1.58);
+      tl.set("#end-c-60", { opacity: 1 }, 1.6);
+      tl.set("#end-c-61", { opacity: 1 }, 1.62);
+      tl.set("#end-c-62", { opacity: 1 }, 1.64);
+      tl.set("#end-c-63", { opacity: 1 }, 1.66);
+      tl.set("#end-c-64", { opacity: 1 }, 1.68);
+      tl.set("#end-c-65", { opacity: 1 }, 1.7);
+      tl.set("#end-c-66", { opacity: 1 }, 1.72);
+      tl.set("#end-cur", { x: 0 }, 0);
+      tl.set("#end-cur", { x: 24 }, 0.4);
+      tl.set("#end-cur", { x: 48 }, 0.42);
+      tl.set("#end-cur", { x: 72 }, 0.44);
+      tl.set("#end-cur", { x: 96 }, 0.46);
+      tl.set("#end-cur", { x: 120 }, 0.48);
+      tl.set("#end-cur", { x: 144 }, 0.5);
+      tl.set("#end-cur", { x: 168 }, 0.52);
+      tl.set("#end-cur", { x: 192 }, 0.54);
+      tl.set("#end-cur", { x: 216 }, 0.56);
+      tl.set("#end-cur", { x: 240 }, 0.58);
+      tl.set("#end-cur", { x: 264 }, 0.6);
+      tl.set("#end-cur", { x: 288 }, 0.62);
+      tl.set("#end-cur", { x: 312 }, 0.64);
+      tl.set("#end-cur", { x: 336 }, 0.66);
+      tl.set("#end-cur", { x: 360 }, 0.68);
+      tl.set("#end-cur", { x: 384 }, 0.7);
+      tl.set("#end-cur", { x: 408 }, 0.72);
+      tl.set("#end-cur", { x: 432 }, 0.74);
+      tl.set("#end-cur", { x: 456 }, 0.76);
+      tl.set("#end-cur", { x: 480 }, 0.78);
+      tl.set("#end-cur", { x: 504 }, 0.8);
+      tl.set("#end-cur", { x: 528 }, 0.82);
+      tl.set("#end-cur", { x: 552 }, 0.84);
+      tl.set("#end-cur", { x: 576 }, 0.86);
+      tl.set("#end-cur", { x: 600 }, 0.88);
+      tl.set("#end-cur", { x: 624 }, 0.9);
+      tl.set("#end-cur", { x: 648 }, 0.92);
+      tl.set("#end-cur", { x: 672 }, 0.94);
+      tl.set("#end-cur", { x: 696 }, 0.96);
+      tl.set("#end-cur", { x: 720 }, 0.98);
+      tl.set("#end-cur", { x: 744 }, 1.0);
+      tl.set("#end-cur", { x: 768 }, 1.02);
+      tl.set("#end-cur", { x: 792 }, 1.04);
+      tl.set("#end-cur", { x: 816 }, 1.06);
+      tl.set("#end-cur", { x: 840 }, 1.08);
+      tl.set("#end-cur", { x: 864 }, 1.1);
+      tl.set("#end-cur", { x: 888 }, 1.12);
+      tl.set("#end-cur", { x: 912 }, 1.14);
+      tl.set("#end-cur", { x: 936 }, 1.16);
+      tl.set("#end-cur", { x: 960 }, 1.18);
+      tl.set("#end-cur", { x: 984 }, 1.2);
+      tl.set("#end-cur", { x: 1008 }, 1.22);
+      tl.set("#end-cur", { x: 1032 }, 1.24);
+      tl.set("#end-cur", { x: 1056 }, 1.26);
+      tl.set("#end-cur", { x: 1080 }, 1.28);
+      tl.set("#end-cur", { x: 1104 }, 1.3);
+      tl.set("#end-cur", { x: 1128 }, 1.32);
+      tl.set("#end-cur", { x: 1152 }, 1.34);
+      tl.set("#end-cur", { x: 1176 }, 1.36);
+      tl.set("#end-cur", { x: 1200 }, 1.38);
+      tl.set("#end-cur", { x: 1224 }, 1.4);
+      tl.set("#end-cur", { x: 1248 }, 1.42);
+      tl.set("#end-cur", { x: 1272 }, 1.44);
+      tl.set("#end-cur", { x: 1296 }, 1.46);
+      tl.set("#end-cur", { x: 1320 }, 1.48);
+      tl.set("#end-cur", { x: 1344 }, 1.5);
+      tl.set("#end-cur", { x: 1368 }, 1.52);
+      tl.set("#end-cur", { x: 1392 }, 1.54);
+      tl.set("#end-cur", { x: 1416 }, 1.56);
+      tl.set("#end-cur", { x: 1440 }, 1.58);
+      tl.set("#end-cur", { x: 1464 }, 1.6);
+      tl.set("#end-cur", { x: 1488 }, 1.62);
+      tl.set("#end-cur", { x: 1512 }, 1.64);
+      tl.set("#end-cur", { x: 1536 }, 1.66);
+      tl.set("#end-cur", { x: 1560 }, 1.68);
+      tl.set("#end-cur", { x: 1584 }, 1.7);
+      tl.set("#end-cur", { x: 1608 }, 1.72);
+      tl.set("#end-cur", { opacity: 0 }, 2.14);
+      tl.fromTo("#end-repo", { opacity: 0, scale: 1.1 }, { opacity: 1, scale: 1, duration: 0.16, ease: "power3.out" }, 1.7);
+      window.__timelines["end"] = tl;
+    })();
+  </script>
+</template>

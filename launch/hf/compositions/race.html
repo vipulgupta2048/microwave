@@ -1,0 +1,65 @@
+<template>
+  <style>
+
+@font-face { font-family: 'JBM'; src: url('assets/fonts/JetBrainsMonoNerdFont-Regular.ttf'); font-weight: 400; }
+@font-face { font-family: 'JBM'; src: url('assets/fonts/JetBrainsMonoNerdFont-Bold.ttf'); font-weight: 700; }
+@font-face { font-family: 'JBM'; src: url('assets/fonts/JetBrainsMonoNerdFont-ExtraBold.ttf'); font-weight: 800; }
+
+#root { position: absolute; inset: 0; overflow: hidden; font-family: 'JBM', monospace; color: #FFFFFF; background: #1E1E40; }
+.abs { position: absolute; }
+.layer { position: absolute; inset: 0; z-index: 2; }
+.box { position: absolute; border: 2px solid #4A4A86; }
+.chip { position: absolute; top: -21px; left: 22px; padding: 0 12px; background: #1E1E40; font-size: 28px; line-height: 40px; color: #9696C8; white-space: pre; z-index: 3; }
+.chip.r { left: auto; right: 22px; }
+.fx { position: absolute; overflow: hidden; }
+.fx video { position: absolute; display: block; }
+.t { position: absolute; white-space: pre; }
+.zero { opacity: 0; }
+.tcol { position: absolute; top: 0; width: 30px; height: 150px; }
+.tcol i { position: absolute; left: 0; width: 30px; height: 30px; background: #FFFFFF; box-shadow: 7px 7px 0 #FF628C; }
+
+  </style>
+  <div id="root" data-composition-id="race" data-width="1920" data-height="1080">
+    <div class="layer">
+      <div id="race-clock" class="box" style="left:560px;top:30px;width:800px;height:230px;z-index:1;" data-layout-allow-overflow>
+      <span class="chip">same clock · real seconds</span>
+      <div id="race-timer" class="t" style="left:0;top:8px;width:800px;text-align:center;font-size:200px;line-height:210px;font-weight:800;color:#FAD000">00.0<span style="font-size:90px;color:#9696C8;font-weight:700">s</span></div>
+    </div>
+      <div id="race-L" class="abs" style="left:90px;top:290px;width:1740px;height:216px"><div id="race-lc" class="box" style="left:0px;top:0px;width:1740px;height:216px;z-index:1;" data-layout-allow-overflow>
+      <span class="chip"><span id="race-lc-a">cold boot · microwave up --cold</span><span id="race-lc-b" style="position:absolute;left:12px;top:0;opacity:0;color:#FFFFFF;background:#1E1E40">cold boot: still going</span></span><span class="chip r">real time</span>
+      <div id="race-cold-fx" class="fx" style="left:0px;top:28px;width:1736px;height:180px">
+        <video id="race-cold-vid" class="clip" data-start="0.0" data-duration="5.0" data-track-index="0" src="assets/takes/cold_hook.mp4" style="left:0.0px;top:0.0px;width:1763.5556px;height:992.0px" muted playsinline></video>
+      </div>
+    </div></div>
+      <div id="race-R" class="abs" style="left:90px;top:546px;width:1740px;height:440px"><div id="race-rc" class="box" style="left:0px;top:0px;width:1740px;height:440px;z-index:1;" data-layout-allow-overflow>
+      <span class="chip">reheat · microwave up</span><span class="chip r">real time</span>
+      <div id="race-warm-fx" class="fx" style="left:0px;top:28px;width:1736px;height:316px">
+        <video id="race-warm-vid" class="clip" data-start="0.0" data-duration="5.0" data-track-index="0" src="assets/takes/warm_hook.mp4" style="left:0.0px;top:0.0px;width:1763.5556px;height:992.0px" muted playsinline></video>
+      </div><div id="race-rcpt" class="abs" style="left:0;bottom:0;width:1736px;height:84px;background:#1E1E40;border-top:2px solid #4A4A86;opacity:0;z-index:4"><div class="t" style="left:24px;top:12px;font-size:52px;line-height:60px;font-weight:700;color:#4CC2FF"> Windows ready <span style="color:#FFFFFF;font-weight:400">in</span> <span style="color:#FAD000;font-weight:800">2.0s</span></div></div>
+      <div id="race-ul" class="abs" style="left:24px;bottom:8px;width:760px;height:6px;background:#FAD000;opacity:0;z-index:5"></div>
+    </div></div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      
+      const clk = { v: 0 };
+      const tnode = document.getElementById("race-timer").firstChild;
+      function showTimer(t) {
+        const real = Math.max(0, t - 0.58);
+        tnode.nodeValue = real.toFixed(1).padStart(4, "0");
+      }
+      tl.to(clk, { v: 1, duration: 5.0, ease: "none", onUpdate: function () { showTimer(this.time()); } }, 0);
+      showTimer(0);
+      tl.fromTo("#race-rcpt", { opacity: 0, scale: 1.0 }, { opacity: 1, scale: 1, duration: 0.1, ease: "power3.out" }, 2.58);
+      tl.set("#race-ul", { opacity: 1 }, 2.58);
+      tl.set("#race-ul", { opacity: 0 }, 2.6467);
+      tl.set("#race-lc-a", { opacity: 0 }, 1.7);
+      tl.set("#race-lc-b", { opacity: 1 }, 1.7);
+      tl.to("#race-L", { x: -2000, duration: 0.5, ease: "power2.inOut" }, 3.0);
+      tl.to("#race-R", { y: -226, scale: 1.05, transformOrigin: "50% 0%", duration: 0.5, ease: "power2.inOut" }, 3.0);
+      window.__timelines["race"] = tl;
+    })();
+  </script>
+</template>

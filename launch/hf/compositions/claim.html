@@ -1,0 +1,44 @@
+<template>
+  <style>
+
+@font-face { font-family: 'JBM'; src: url('assets/fonts/JetBrainsMonoNerdFont-Regular.ttf'); font-weight: 400; }
+@font-face { font-family: 'JBM'; src: url('assets/fonts/JetBrainsMonoNerdFont-Bold.ttf'); font-weight: 700; }
+@font-face { font-family: 'JBM'; src: url('assets/fonts/JetBrainsMonoNerdFont-ExtraBold.ttf'); font-weight: 800; }
+
+#root { position: absolute; inset: 0; overflow: hidden; font-family: 'JBM', monospace; color: #FFFFFF; background: #1E1E40; }
+.abs { position: absolute; }
+.layer { position: absolute; inset: 0; z-index: 2; }
+.box { position: absolute; border: 2px solid #4A4A86; }
+.chip { position: absolute; top: -21px; left: 22px; padding: 0 12px; background: #1E1E40; font-size: 28px; line-height: 40px; color: #9696C8; white-space: pre; z-index: 3; }
+.chip.r { left: auto; right: 22px; }
+.fx { position: absolute; overflow: hidden; }
+.fx video { position: absolute; display: block; }
+.t { position: absolute; white-space: pre; }
+.zero { opacity: 0; }
+.tcol { position: absolute; top: 0; width: 30px; height: 150px; }
+.tcol i { position: absolute; left: 0; width: 30px; height: 30px; background: #FFFFFF; box-shadow: 7px 7px 0 #FF628C; }
+
+  </style>
+  <div id="root" data-composition-id="claim" data-width="1920" data-height="1080">
+    <div class="layer">
+      <div id="cl-box" class="box" style="left:120px;top:230px;width:1680px;height:620px;z-index:1;" data-layout-allow-overflow>
+      <span class="chip">microwave up · down</span>
+      <div id="cl-a" class="t" style="left:0;top:70px;width:1676px;text-align:center;font-size:190px;line-height:210px;font-weight:800">Ready in <span style="color:#FAD000">2.0s</span>.</div>
+      <div id="cl-b" class="t" style="left:0;top:270px;width:1676px;text-align:center;font-size:190px;line-height:210px;font-weight:800">Gone in <span style="color:#FAD000">0.1s</span>.</div>
+      <div id="cl-c" class="t" style="left:0;top:490px;width:1676px;text-align:center;font-size:34px;line-height:44px;color:#9696C8">median up → exec → down round <span style="color:#FFFFFF">2.1s</span> · 10 rounds · Low Power Mode · 16 GB Mac</div>
+      <div id="cl-d" class="t" style="left:0;top:534px;width:1676px;text-align:center;font-size:34px;line-height:44px;color:#9696C8">cold boot, same Mac: <span style="color:#FFFFFF">15.2s</span></div>
+    </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      
+      tl.fromTo("#cl-c", { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "power3.out" }, 0.2);
+      tl.fromTo("#cl-d", { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "power3.out" }, 0.2);
+      tl.fromTo("#cl-a", { clipPath: "inset(0% 100% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 0.3, ease: "power3.out" }, 0.0);
+      tl.fromTo("#cl-b", { clipPath: "inset(0% 100% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 0.3, ease: "power3.out" }, 0.6);
+      window.__timelines["claim"] = tl;
+    })();
+  </script>
+</template>

@@ -1,0 +1,39 @@
+{
+  "_readme": "Static copy, scene frames and layout choices for tools/build.py. Every footage time, crop and on-screen number is DERIVED from the real takes into assets/derived.json by tools/derive.py (build.py merges derived.json over this file). Run: python3 tools/derive.py && python3 tools/build.py",
+  "fps": 30,
+  "beat": 0.6,
+  "bar": 2.4,
+  "total": 33.0,
+  "scenes": [
+    {"id": "race",   "start": 0.0,  "dur": 5.0},
+    {"id": "title",  "start": 5.0,  "dur": 2.4},
+    {"id": "shells", "start": 7.4,  "dur": 7.2},
+    {"id": "term",   "start": 14.6, "dur": 6.0},
+    {"id": "status", "start": 20.6, "dur": 3.4},
+    {"id": "down",   "start": 24.0, "dur": 3.0},
+    {"id": "claim",  "start": 27.0, "dur": 2.2},
+    {"id": "end",    "start": 29.2, "dur": 3.8}
+  ],
+  "race": {"flip_t": 1.7, "pull_t": 3.0, "pull_dur": 0.5},
+  "title": {"word": "MICROWAVE", "sub": "real Windows for your agents", "col_rate": 30},
+  "shells": {"head": "five shells, one Windows VM"},
+  "term": {
+    "chip_a": "microwave term type",
+    "clip_chip": "microwave term clipboard",
+    "switch_t": 2.6,
+    "move_dur": 0.5,
+    "desk_pick": {"idx": [0, 9, 16, 18, 19, 21], "t": [0.0, 0.8, 1.5, 1.9, 2.3, 2.6],
+                  "_note": "indices into desktop/frames.jsonl: empty desktop, Windows Terminal open, ready prompt, typing, typed, after Enter. Times are compressed, real_t is the real time."}
+  },
+  "down": {"big_t": 0.0},
+  "claim": {
+    "line_a_t": 0.0, "line_b_t": 0.6,
+    "bench": {"median_s": "2.1", "rounds": "10", "mode": "Low Power Mode", "mem": "16 GB"}
+  },
+  "end": {
+    "install": "go install github.com/vipulgupta2048/microwave/cmd/microwave@latest",
+    "repo": "github.com/vipulgupta2048/microwave",
+    "title_t": 0.0, "type_t": 0.4, "type_rate": 50, "repo_t": 1.7
+  },
+  "audio": {"bed_volume": 0.55, "sfx_volume": 0.65, "riser_volume": 1.0, "riser_len": 2.4}
+}
