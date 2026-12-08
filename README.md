@@ -1,14 +1,12 @@
+<div align="center">
+
 # microwave
 
 **Real Windows for your agents. Reheated in seconds, gone when they're done.**
 
-`microwave` runs a real Windows 11 ARM machine on your Apple Silicon Mac.
-It doesn't boot when you ask for it: it *reheats*. `setup` cooks Windows
-once and freezes it mid-run; `microwave up` restores that running,
-logged-in Windows in about 2-3 seconds. Your agent (or you) can run
-commands in cmd, PowerShell, pwsh, Git Bash and WSL, copy files both ways,
-open a real Windows Terminal window, type into it, read the clipboard and
-take screenshots. `microwave down` throws the whole thing away.
+A real Windows 11 machine on your Apple Silicon Mac that is ready in about 2 seconds, because it doesn't boot: it *reheats*. Your agent runs commands in five shells, drives a real Windows Terminal, and throws the whole machine away when it's done. Local, free, and it works offline.
+
+</div>
 
 ```console
 $ microwave up
@@ -27,11 +25,72 @@ MINGW64_NT-10.0-26300-ARM64
 it works
 ```
 
+## Install
 
-It's local, free and offline-capable, and it has an agent-first interface:
-`--json` on every command, an MCP server, and a drop-in agent skill.
+You need an Apple Silicon Mac on macOS 15+, [Go](https://go.dev/dl/), and QEMU 11.1 or newer (`brew install qemu`). The first build takes about 40 GB of free disk; 16 GB of RAM is recommended.
 
-## Measured on a 16 GB M-series Mac in Low Power Mode (macOS 26, QEMU 11.1.3)
+```bash
+go install github.com/vipulgupta2048/microwave/cmd/microwave@latest
+```
+
+```bash
+microwave doctor
+```
+
+```bash
+microwave setup
+```
+
+`setup` checks your Mac, then asks for a Windows 11 ARM64 ISO link from [Microsoft's download page](https://www.microsoft.com/software-download/windows11arm64). The link is per-session, so you paste it, or pass `--iso-file` for an ISO you already have. It verifies and downloads everything else and builds the image unattended, in about 30 minutes with live progress. It only runs once.
+
+## What your agent gets
+
+<table>
+<tr>
+<td align="center" valign="top" width="33%"><b>Every Windows shell</b><br>cmd, PowerShell, pwsh, Git Bash and WSL, each one call away, with the guest's real exit code.<br><code>microwave exec --shell wsl</code></td>
+<td align="center" valign="top" width="33%"><b>A real desktop</b><br>Open Windows Terminal, type into it, press keys, read the clipboard, take screenshots.<br><code>microwave term open</code></td>
+<td align="center" valign="top" width="33%"><b>A clean slate, every time</b><br>Every <code>up</code> is a fresh copy of the same machine. <code>down</code> deletes it in about 0.14 s.<br><code>microwave down</code></td>
+</tr>
+</table>
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `microwave up` · `down` · `status` | Start, throw away, or inspect the VM. Other commands start it on demand. |
+| `microwave exec -- ver` | Run a command in cmd, the default shell |
+| `microwave exec --shell pwsh -- '$PSVersionTable'` | Pick the shell: `cmd`, `powershell`, `pwsh`, `gitbash`, `wsl` |
+| `microwave exec --shell wsl --cwd C:/box/work -- 'ls -la'` | Run in a working directory |
+| `microwave cp ./app.zip win:C:/box/work/` | Copy from the Mac into Windows |
+| `microwave cp -r win:C:/box/work/out ./out` | Copy from Windows back to the Mac |
+| `microwave term open --host wt --shell powershell -- 'Get-Date'` | Open a real Windows Terminal window |
+| `microwave term type 'echo hi'` · `term key enter` | Type into it, press keys |
+| `microwave term clipboard` | Read the desktop clipboard as text |
+| `microwave term shot -o term.png` · `screenshot -o screen.png` | Screenshot the terminal, or the whole screen |
+| `microwave shell --shell gitbash` | An interactive shell |
+| `microwave vnc` | Watch the desktop in Screen Sharing |
+
+`exec` streams output and exits with the guest command's exit code. Every command takes `--json` and then prints exactly one JSON object on stdout.
+
+Exit codes: `0` ok · `1` failed (or the guest's own code for `exec`) · `2` setup or usage problem, with the fix in the message · `124` hard deadline hit (VM torn down if this command started it) · `130` interrupted.
+
+## For agents
+
+**MCP.** Add to your agent's MCP config:
+
+```json
+{ "mcpServers": { "windows": { "command": "microwave", "args": ["mcp"] } } }
+```
+
+Tools: `windows_up`, `windows_down`, `windows_status`, `windows_exec`, `windows_copy_in`, `windows_copy_out`, `windows_screenshot` (returns the image), `windows_terminal_open`, `windows_type`, `windows_key`, `windows_click`, `windows_clipboard`, `windows_terminal_close`.
+
+**Skill.** `microwave skill > ~/.claude/skills/microwave/SKILL.md` (or your agent's skills folder) teaches an agent when and how to use it.
+
+**Many agents, one VM.** Agents share the VM through file leases in the cache dir. Text work (`exec`, `cp`) runs in parallel. Desktop work (`term`) is one agent at a time, and the rest wait their turn. Admin work (`setup`, `bench`, `reset`) runs alone. `down` refuses while someone is mid-call (`--force` overrides).
+
+## How fast
+
+Measured on a 16 GB M-series Mac in Low Power Mode (macOS 26, QEMU 11.1.3).
 
 | | |
 |---|---|
@@ -47,80 +106,28 @@ It's local, free and offline-capable, and it has an agent-first interface:
 The bench re-reads the 2.6 GB saved state from the macOS file cache. The
 first `up` after a Mac reboot reads it from disk, so it's slower.
 
-## Install
+## Questions
 
-Requirements: an Apple Silicon Mac, macOS 15+, `brew install qemu` (11.1 or
-newer), ~40 GB free disk for the first build, 16 GB RAM recommended.
+**How is it ready in 2 seconds?**
+It never boots. `setup` boots Windows once, waits until it goes idle, and saves the running machine to a file. Every `up` restores that file onto a throwaway copy-on-write disk, so Windows is already logged in with SSH listening. The details are under "How it's fast" below.
 
-```bash
-go install github.com/vipulgupta2048/microwave/cmd/microwave@latest
-```
+**Is it safe to let an agent loose in it?**
+The guest has no bridge to your network, no shared folders, no clipboard bridge and none of your credentials. The only way in is SSH on 127.0.0.1 with a key made for this install, and `up --offline` cuts the guest's outbound traffic entirely. Nothing from the guest runs on your Mac.
 
-```bash
-microwave doctor
-```
+**What if an agent crashes and leaves it running?**
+A supervisor owns QEMU and kills it if the supervisor dies. Every command has a hard deadline, and an idle watchdog stops the VM after 10 minutes with no SSH session or activity, with a 4 hour lifetime cap. `down` prints any leftover QEMU and exits 1.
 
-```bash
-microwave setup
-```
+**Can several agents use it at once?**
+Yes. Eight agents across five shells finish on one VM in 2.75 s. Shell and file work runs in parallel; desktop work takes turns.
 
-`setup` checks your Mac and asks for a Windows 11 ARM64 ISO link from
-<https://www.microsoft.com/software-download/windows11arm64>; the link is
-per-session, so you paste it, or pass `--iso-file` for an ISO you already
-have. It then verifies and downloads everything else and builds the image
-unattended (about 30 min, live progress, elapsed time only). It only runs
-once.
+**Which Windows is it?**
+Windows 11 ARM64, built from Microsoft's ISO. WSL is WSL1, because guests under Apple's hypervisor get no nested virtualization. Windows Update, toasts, widgets and Edge's background processes are off so nothing steals focus or CPU. Defender stays on, excluding only `C:\box`.
 
-## Use
+**Does it work on Intel Macs, Linux or Windows hosts?**
+No. It is early and Apple Silicon only. The speed trick is specific to Apple's hypervisor (HVF); a Linux/KVM host is a plausible later target, but it isn't built.
 
-```bash
-microwave up                                        # start (others start it on demand too)
-microwave exec -- ver                               # cmd by default
-microwave exec --shell pwsh -- '$PSVersionTable'
-microwave exec --shell wsl --cwd C:/box/work -- 'ls -la'
-microwave cp ./app.zip win:C:/box/work/             # host -> guest
-microwave cp -r win:C:/box/work/out ./out           # guest -> host
-microwave screenshot -o screen.png
-microwave term open --host wt --shell powershell -- 'Get-Date'   # real Windows Terminal
-microwave term type 'echo hi' && microwave term key enter
-microwave term clipboard                            # the desktop clipboard, as text
-microwave term shot -o term.png
-microwave shell --shell gitbash                     # interactive
-microwave vnc                                       # watch it in Screen Sharing
-microwave status
-microwave down
-```
-
-`exec` streams output and exits with the guest command's exit code. Every
-command takes `--json` and then prints exactly one JSON object on stdout.
-
-Exit codes: `0` ok · `1` failed (or the guest's own code for `exec`) · `2`
-setup or usage problem, with the fix in the message · `124` hard deadline
-hit (VM torn down if this command started it) · `130` interrupted.
-
-## For agents
-
-**MCP.** Add to your agent's MCP config:
-
-```json
-{ "mcpServers": { "windows": { "command": "microwave", "args": ["mcp"] } } }
-```
-
-Tools: `windows_up`, `windows_down`, `windows_status`, `windows_exec`,
-`windows_copy_in`, `windows_copy_out`, `windows_screenshot` (returns the
-image), `windows_terminal_open`, `windows_type`, `windows_key`,
-`windows_click`, `windows_clipboard`, `windows_terminal_close`.
-
-**Skill.** `microwave skill > ~/.claude/skills/microwave/SKILL.md` (or your agent's
-skills folder) teaches an agent when and how to use it.
-
-**Many agents, one VM.** Agents share the VM through file leases in the
-cache dir. Text work (`exec`, `cp`) runs in parallel. Desktop work (`term`)
-is one agent at a time, and the rest wait their turn. Admin work (`setup`,
-`bench`, `reset`) runs alone. `down` refuses while someone is mid-call
-(`--force` overrides).
-
-## How it's fast
+<details>
+<summary><b>How it's fast</b> (for the curious)</summary>
 
 1. **Restore, don't boot.** `setup` cold-boots Windows once, waits until it
    goes idle, and saves the *running* machine (RAM + devices) with QEMU's
@@ -138,7 +145,10 @@ is one agent at a time, and the rest wait their turn. Admin work (`setup`,
 4. **Clock sync in cmd.** The restored clock is frozen at snapshot time;
    `date`/`time` set it from the host in ~0.1 s.
 
-## Security model
+</details>
+
+<details>
+<summary><b>Security model</b></summary>
 
 - **Network:** QEMU user-mode networking only, no bridge. The only inbound
   path is SSH forwarded on **127.0.0.1**. `up --offline` cuts guest
@@ -163,7 +173,10 @@ is one agent at a time, and the rest wait their turn. Admin work (`setup`,
   `down` prints any leftover QEMU and exits 1. While in use, the Mac is
   kept awake (`caffeinate -i`), since a sleeping Mac freezes the guest.
 
-## Edge cases it handles
+</details>
+
+<details>
+<summary><b>Edge cases it handles</b></summary>
 
 - **Low Power Mode:** timeouts scale ×3 automatically (restores took 80 s
   instead of ~10 s there).
@@ -184,7 +197,10 @@ is one agent at a time, and the rest wait their turn. Admin work (`setup`,
   steals focus or CPU during a run. Defender stays on, excluding only
   `C:\box`.
 
-## Why Go
+</details>
+
+<details>
+<summary><b>Why Go</b></summary>
 
 We weighed Go, Rust and TypeScript-on-Bun ([research](docs/FINDINGS.md#language-go)).
 Bun would have reused the original Node engine verbatim. We picked Go
@@ -195,12 +211,15 @@ anyway, for four reasons:
   whole life.
 - Charm v2 (Bubble Tea, Lip Gloss) is the best terminal UI stack there is.
 - Processes, signals, sockets and atomic file operations are first-class.
-- A trivial Homebrew/`curl` install story.
+- `go install` is the whole install story.
 
 The engine's value was in its lessons, not its syntax. We ported every one,
 with its comment, and re-verified on a real VM.
 
-## Layout
+</details>
+
+<details>
+<summary><b>Layout</b></summary>
 
 ```
 cmd/microwave         entry point
@@ -219,6 +238,8 @@ internal/mcp       the MCP server
 docs/              findings, pitch, architecture
 ```
 
+</details>
+
 ## Uninstall
 
 ```bash
@@ -228,11 +249,6 @@ microwave down
 ```bash
 rm -rf ~/.cache/microwave
 ```
-
-## Status
-
-Early. macOS on Apple Silicon only. The speed trick is HVF-specific; a
-Linux/KVM host is a plausible later target, but it isn't built.
 
 ## License
 
