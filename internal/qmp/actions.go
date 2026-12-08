@@ -111,31 +111,117 @@ func absScale(value, size int) int {
 	return int(math.Round(float64(value) / float64(size) * 0x7fff))
 }
 
-// ClickAt left-clicks at screen pixel (x, y) with the usb-tablet (absolute
-// pointer). QMP abs axes run 0..0x7fff across the current display size.
-func ClickAt(ctx context.Context, c *Client, x, y, width, height int) error {
+// absEvents is the abs-axis pair that puts the usb-tablet at screen pixel
+// (x, y). QMP abs axes run 0..0x7fff across the current display size.
+func absEvents(x, y, width, height int) []any {
+	return []any{
+		map[string]any{"type": "abs", "data": map[string]any{"axis": "x", "value": absScale(x, width)}},
+		map[string]any{"type": "abs", "data": map[string]any{"axis": "y", "value": absScale(y, height)}},
+	}
+}
+
+// buttonEvent is one press or release of a QMP pointer button: left,
+// middle, right, wheel-up or wheel-down.
+func buttonEvent(button string, down bool) []any {
+	return []any{map[string]any{"type": "btn", "data": map[string]any{"button": button, "down": down}}}
+}
+
+func sendEvents(ctx context.Context, c *Client, events []any) error {
+	_, err := c.Execute(ctx, "input-send-event", map[string]any{"events": events})
+	return err
+}
+
+func checkDisplay(width, height int) error {
 	if width <= 0 || height <= 0 {
 		return fmt.Errorf("invalid display size %dx%d", width, height)
 	}
-	move := map[string]any{"events": []any{
-		map[string]any{"type": "abs", "data": map[string]any{"axis": "x", "value": absScale(x, width)}},
-		map[string]any{"type": "abs", "data": map[string]any{"axis": "y", "value": absScale(y, height)}},
-	}}
-	if _, err := c.Execute(ctx, "input-send-event", move); err != nil {
+	return nil
+}
+
+// pressGap is the pause between a button going down and up, and between
+// repeated clicks (inside Windows' double-click time).
+const pressGap = 40 * time.Millisecond
+
+// MoveTo moves the pointer to screen pixel (x, y) with the usb-tablet
+// (absolute pointer).
+func MoveTo(ctx context.Context, c *Client, x, y, width, height int) error {
+	if err := checkDisplay(width, height); err != nil {
 		return err
 	}
+	return sendEvents(ctx, c, absEvents(x, y, width, height))
+}
+
+// press holds button down, waits, and lets go.
+func press(ctx context.Context, c *Client, button string) error {
 	for _, down := range []bool{true, false} {
-		button := map[string]any{"events": []any{
-			map[string]any{"type": "btn", "data": map[string]any{"button": "left", "down": down}},
-		}}
-		if _, err := c.Execute(ctx, "input-send-event", button); err != nil {
+		if err := sendEvents(ctx, c, buttonEvent(button, down)); err != nil {
 			return err
 		}
-		if err := sleepCtx(ctx, 40*time.Millisecond); err != nil {
+		if err := sleepCtx(ctx, pressGap); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// ClickAt moves to screen pixel (x, y) and clicks button (left, middle or
+// right) count times, quickly enough to be a double-click when count is 2.
+func ClickAt(ctx context.Context, c *Client, x, y, width, height int, button string, count int) error {
+	if err := MoveTo(ctx, c, x, y, width, height); err != nil {
+		return err
+	}
+	for i := 0; i < count; i++ {
+		if err := press(ctx, c, button); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ScrollAt moves to screen pixel (x, y) and turns the wheel `amount` notches
+// in direction "up" or "down".
+func ScrollAt(ctx context.Context, c *Client, x, y, width, height int, direction string, amount int) error {
+	if err := MoveTo(ctx, c, x, y, width, height); err != nil {
+		return err
+	}
+	for i := 0; i < amount; i++ {
+		if err := press(ctx, c, "wheel-"+direction); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// dragSteps is how many intermediate pointer positions a drag passes
+// through: apps ignore a button that jumps across the screen in one event.
+const dragSteps = 10
+
+// DragFrom presses the left button at (x1, y1), moves to (x2, y2) in steps
+// and releases there.
+func DragFrom(ctx context.Context, c *Client, x1, y1, x2, y2, width, height int) error {
+	if err := MoveTo(ctx, c, x1, y1, width, height); err != nil {
+		return err
+	}
+	if err := sleepCtx(ctx, pressGap); err != nil {
+		return err
+	}
+	if err := sendEvents(ctx, c, buttonEvent("left", true)); err != nil {
+		return err
+	}
+	for step := 1; step <= dragSteps; step++ {
+		x := x1 + (x2-x1)*step/dragSteps
+		y := y1 + (y2-y1)*step/dragSteps
+		if err := sleepCtx(ctx, pressGap); err != nil {
+			return err
+		}
+		if err := MoveTo(ctx, c, x, y, width, height); err != nil {
+			return err
+		}
+	}
+	if err := sleepCtx(ctx, pressGap); err != nil {
+		return err
+	}
+	return sendEvents(ctx, c, buttonEvent("left", false))
 }
 
 // Screendump writes the current display as PNG to an absolute host path.

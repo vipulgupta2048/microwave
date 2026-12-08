@@ -184,7 +184,7 @@ func (a *app) termCmd() *cobra.Command {
 		Use:   "term",
 		Short: "Drive a real terminal window on the Windows desktop (one agent at a time)",
 	}
-	cmd.AddCommand(a.termOpen(), a.termType(), a.termKey(), a.termClick(), a.termShot(), a.termClipboard(), a.termClose())
+	cmd.AddCommand(a.termOpen(), a.termType(), a.termKey(), a.termMove(), a.termClick(), a.termScroll(), a.termDrag(), a.termShot(), a.termClipboard(), a.termClose())
 	return cmd
 }
 
@@ -243,14 +243,74 @@ func (a *app) termKey() *cobra.Command {
 	return cmd
 }
 
-func (a *app) termClick() *cobra.Command {
-	cmd := &cobra.Command{Use: "click <x> <y>", Short: "Click at a screen position", Args: cobra.ExactArgs(2)}
+func (a *app) termMove() *cobra.Command {
+	cmd := &cobra.Command{Use: "move <x> <y>", Short: "Move the mouse to a screenshot pixel", Args: cobra.ExactArgs(2)}
 	cmd.RunE = a.run(termDeadline, func(ctx context.Context, _ *cobra.Command, args []string) error {
 		x, y, err := parsePoint(args[0], args[1])
 		if err != nil {
 			return usage(err)
 		}
-		return a.desktopAction(ctx, "term click", func(ctx context.Context) error { return desktop.Click(ctx, x, y) })
+		return a.desktopAction(ctx, "term move", func(ctx context.Context) error { return desktop.Move(ctx, x, y) })
+	})
+	return cmd
+}
+
+func (a *app) termClick() *cobra.Command {
+	var button string
+	var double bool
+	cmd := &cobra.Command{
+		Use:   "click <x> <y>",
+		Short: "Click at a screenshot pixel (x 0-799 from the left, y 0-599 from the top)",
+		Args:  cobra.ExactArgs(2),
+	}
+	cmd.Flags().StringVar(&button, "button", "left", "mouse button: "+strings.Join(desktop.Buttons, "|"))
+	cmd.Flags().BoolVar(&double, "double", false, "double-click")
+	cmd.RunE = a.run(termDeadline, func(ctx context.Context, _ *cobra.Command, args []string) error {
+		x, y, err := parsePoint(args[0], args[1])
+		if err != nil {
+			return usage(err)
+		}
+		if err := desktop.CheckButton(button); err != nil {
+			return usage(err)
+		}
+		return a.desktopAction(ctx, "term click", func(ctx context.Context) error {
+			return desktop.Click(ctx, x, y, button, double)
+		})
+	})
+	return cmd
+}
+
+func (a *app) termScroll() *cobra.Command {
+	var amount int
+	cmd := &cobra.Command{Use: "scroll <x> <y> <up|down>", Short: "Turn the mouse wheel at a screenshot pixel", Args: cobra.ExactArgs(3)}
+	cmd.Flags().IntVar(&amount, "amount", 3, fmt.Sprintf("wheel notches, 1-%d", desktop.MaxScroll))
+	cmd.RunE = a.run(termDeadline, func(ctx context.Context, _ *cobra.Command, args []string) error {
+		x, y, err := parsePoint(args[0], args[1])
+		if err != nil {
+			return usage(err)
+		}
+		if err := desktop.CheckScroll(args[2], amount); err != nil {
+			return usage(err)
+		}
+		return a.desktopAction(ctx, "term scroll", func(ctx context.Context) error {
+			return desktop.Scroll(ctx, x, y, args[2], amount)
+		})
+	})
+	return cmd
+}
+
+func (a *app) termDrag() *cobra.Command {
+	cmd := &cobra.Command{Use: "drag <x1> <y1> <x2> <y2>", Short: "Drag with the left button from one screenshot pixel to another", Args: cobra.ExactArgs(4)}
+	cmd.RunE = a.run(termDeadline, func(ctx context.Context, _ *cobra.Command, args []string) error {
+		x1, y1, err := parsePoint(args[0], args[1])
+		if err != nil {
+			return usage(err)
+		}
+		x2, y2, err := parsePoint(args[2], args[3])
+		if err != nil {
+			return usage(err)
+		}
+		return a.desktopAction(ctx, "term drag", func(ctx context.Context) error { return desktop.Drag(ctx, x1, y1, x2, y2) })
 	})
 	return cmd
 }
@@ -260,10 +320,10 @@ func parsePoint(xs, ys string) (int, int, error) {
 	x, errX := strconv.Atoi(xs)
 	y, errY := strconv.Atoi(ys)
 	if errX != nil || errY != nil {
-		return 0, 0, fmt.Errorf("click needs two integers, got %q %q", xs, ys)
+		return 0, 0, fmt.Errorf("coordinates must be two integers, got %q %q", xs, ys)
 	}
-	if x < 0 || y < 0 || x >= desktop.Screen.Width || y >= desktop.Screen.Height {
-		return 0, 0, fmt.Errorf("(%d, %d) is outside the %dx%d screen", x, y, desktop.Screen.Width, desktop.Screen.Height)
+	if err := desktop.CheckPoint(x, y); err != nil {
+		return 0, 0, err
 	}
 	return x, y, nil
 }
