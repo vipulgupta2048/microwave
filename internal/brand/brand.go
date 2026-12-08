@@ -3,7 +3,10 @@
 // product-neutral: renaming the CLI never forces an image rebuild.
 package brand
 
-import "strings"
+import (
+	"runtime/debug"
+	"strings"
+)
 
 const (
 	// Name is the binary and command name.
@@ -16,8 +19,17 @@ const (
 	Tagline = "Real Windows for your agents. Reheated in seconds, gone when they're done."
 )
 
-// Version is set at build time with -ldflags "-X .../brand.Version=v0.1.0".
-var Version = "dev"
+// Version is the module version `go install ...@v0.1.0` built ("0.1.0"),
+// or "dev" for a build with no version stamped in.
+var Version = buildVersion()
+
+func buildVersion() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok || info.Main.Version == "" || info.Main.Version == "(devel)" {
+		return "dev"
+	}
+	return strings.TrimPrefix(info.Main.Version, "v")
+}
 
 // Guest-side names: stable across product renames.
 const (

@@ -233,3 +233,7 @@ rm -rf ~/.cache/microwave
 
 Early. macOS on Apple Silicon only. The speed trick is HVF-specific; a
 Linux/KVM host is a plausible later target, but it isn't built.
+
+## License
+
+[MIT](LICENSE)
