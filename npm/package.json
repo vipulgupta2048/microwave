@@ -1,0 +1,13 @@
+{
+  "name": "@vipulgupta2048/microwave",
+  "version": "0.0.0",
+  "description": "Real Windows for your agents. Reheated in seconds, gone when they're done.",
+  "license": "MIT",
+  "homepage": "https://github.com/vipulgupta2048/microwave",
+  "repository": { "type": "git", "url": "git+https://github.com/vipulgupta2048/microwave.git" },
+  "keywords": ["windows", "vm", "qemu", "agents", "mcp"],
+  "os": ["darwin"],
+  "cpu": ["arm64"],
+  "bin": { "microwave": "bin/microwave" },
+  "files": ["bin/microwave", "LICENSE", "README.md"]
+}
