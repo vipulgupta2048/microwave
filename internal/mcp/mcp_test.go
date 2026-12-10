@@ -79,3 +79,13 @@ func TestExplainBudgetOnlyNamesAnExpiredBudget(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+func TestRequireAbsoluteShares(t *testing.T) {
+	if err := requireAbsoluteShares([]string{"/Users/me/p", "~/docs:Y:"}, []string{"/x"}); err != nil {
+		t.Errorf("absolute paths refused: %v", err)
+	}
+	for _, bad := range []string{".", "./p", "p:Y:", ".."} {
+		if err := requireAbsoluteShares(nil, []string{bad}); err == nil {
+			t.Errorf("%q must be refused", bad)
+		}
+	}
+}

@@ -127,12 +127,13 @@ func Keep() bool; func SetKeep(on bool) error
 
 ### internal/vm
 ```go
-type Phase string // "prepare","restore","ssh","clock","ready"
-type UpOptions struct { VNC, Offline, Cold bool; OnPhase func(Phase, time.Duration) }
+type Phase string // "prepare","restore","ssh","clock","share","ready"
+type UpOptions struct { VNC, Offline, Cold bool; Shares []share.Spec; OnPhase func(Phase, time.Duration) }
 type Ready struct {
     PrepareMs, QMPMs, RestoreMs, SSHReadyMs, TotalMs int64
     SSHMaster, ClockSynced bool
     SSHPort int; VNCPort int; VNCPassword string `json:"-"`
+    Shares []share.Spec; ShareMs int64 // mapped folders, and the time mapping them took
     StaleKilled []int
 }
 type DownResult struct { TeardownMs int64; Leftover []int }
@@ -148,6 +149,23 @@ func ReadImageMeta() (*ImageMeta, error)
 func Supervise(planJSON string) int // body of the hidden `__supervise` subcommand
 // Ensure: take a lease of mode m, start the VM if not running, return a release func.
 func Ensure(ctx context.Context, purpose string, m lock.Mode, o UpOptions) (release func() error, started *Ready, err error)
+```
+
+### internal/share
+Opt-in shared Mac folders. The supervisor serves each folder over WebDAV
+(`golang.org/x/net/webdav` on an `os.Root`, so symlinks and `..` cannot
+escape) on `127.0.0.1:<random>` under `/<random token>/`, read-only shares
+answer only OPTIONS/GET/HEAD/PROPFIND, and writes `run/share.json` (0600).
+`up` then maps each share in the guest through the inbox WebClient service
+(`net use Z: http://10.0.2.2:<port>/<token>/`; 10.0.2.2 is the host's
+loopback under user-mode networking). No QEMU argument changes, so the warm
+state restores as before; `--offline` (SLIRP `restrict=on`) cannot reach the
+host and is refused with `--share`.
+```go
+type Spec struct { Dir, Drive, Path string; ReadOnly bool } // Drive "Z:" or Path "C:\work\x"
+func Parse(arg string, readOnly bool) (Spec, error)  // "<macdir>[:<drive or guest path>]"
+func ParseAll(readWrite, readOnly []string) ([]Spec, error) // + drive letters Z, Y, X...
+func New(specs []Spec) (*Server, error) // binds 127.0.0.1:0; State() has the port and tokens
 ```
 
 ### internal/shell

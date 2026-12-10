@@ -6,7 +6,9 @@
 //
 // Security: user-mode networking only (no bridge), host forwards bind to
 // 127.0.0.1, VNC is off unless asked for and then 127.0.0.1 + password,
-// no shared folders, QMP is a unix socket inside the 0700 run dir.
+// no virtual shared-folder device (opt-in shares are a host-side WebDAV
+// server reached over user-mode networking, see package share), QMP is a
+// unix socket inside the 0700 run dir.
 package qemu
 
 import (

@@ -4,8 +4,11 @@
 package vm
 
 import (
-	"github.com/vipulgupta2048/microwave/internal/lock"
+	"errors"
 	"time"
+
+	"github.com/vipulgupta2048/microwave/internal/lock"
+	"github.com/vipulgupta2048/microwave/internal/share"
 )
 
 // Phase is a step of Up.
@@ -17,6 +20,7 @@ const (
 	PhaseRestore Phase = "restore"
 	PhaseSSH     Phase = "ssh"
 	PhaseClock   Phase = "clock"
+	PhaseShare   Phase = "share"
 	PhaseReady   Phase = "ready"
 )
 
@@ -28,9 +32,19 @@ type UpOptions struct {
 	Offline bool
 	// Cold boots the base image instead of restoring the warm state.
 	Cold bool
+	// Shares are Mac folders to show up in the guest (see package share).
+	Shares []share.Spec
 	// OnPhase is called when a phase finishes, with the time since Up
 	// started. May be nil.
 	OnPhase func(Phase, time.Duration)
+}
+
+// Validate rejects option combinations that cannot work.
+func (o UpOptions) Validate() error {
+	if o.Offline && len(o.Shares) > 0 {
+		return errors.New("--offline and --share cannot be combined: offline cuts the guest off from the host, and the share is served from the host")
+	}
+	return nil
 }
 
 // Ready is what a started VM looks like; the *Ms fields are cumulative
@@ -50,6 +64,10 @@ type Ready struct {
 	// VNCPassword is random per start and never serialized; it lives in
 	// config.Paths().VNCPassword (0600).
 	VNCPassword string `json:"-"`
+	// Shares are the folders mapped into the guest, for status.
+	Shares []share.Spec `json:"shares,omitempty"`
+	// ShareMs is how long mapping the shares took (part of TotalMs).
+	ShareMs int64 `json:"shareMs,omitempty"`
 	// StaleKilled lists leftovers of a crashed run that Up cleaned first.
 	StaleKilled []int `json:"staleKilled,omitempty"`
 }

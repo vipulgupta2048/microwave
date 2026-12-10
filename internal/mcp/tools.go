@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -13,6 +14,7 @@ import (
 	"github.com/vipulgupta2048/microwave/internal/desktop"
 	"github.com/vipulgupta2048/microwave/internal/lock"
 	"github.com/vipulgupta2048/microwave/internal/ops"
+	"github.com/vipulgupta2048/microwave/internal/share"
 	"github.com/vipulgupta2048/microwave/internal/shell"
 	"github.com/vipulgupta2048/microwave/internal/sshx"
 	"github.com/vipulgupta2048/microwave/internal/vm"
@@ -34,6 +36,9 @@ type upInput struct {
 	VNC     bool `json:"vnc,omitempty" jsonschema:"also listen for VNC on 127.0.0.1"`
 	Offline bool `json:"offline,omitempty" jsonschema:"no guest internet access"`
 	Cold    bool `json:"cold,omitempty" jsonschema:"cold-boot instead of restoring the warm state (slow)"`
+	// Share and ShareReadOnly are opt-in shared Mac folders, mapped as drives in Windows.
+	Share         []string `json:"share,omitempty" jsonschema:"Mac folders to share with Windows, each <folder>[:<drive or guest path>], e.g. /Users/me/project or /Users/me/project:Y:. Default drive is Z:. Only applies to a fresh start. Not with offline."`
+	ShareReadOnly []string `json:"shareReadOnly,omitempty" jsonschema:"like share, but Windows can only read the folder"`
 }
 
 type upOutput struct {
@@ -43,6 +48,20 @@ type upOutput struct {
 	TotalMs     int64  `json:"totalMs" jsonschema:"milliseconds from request to ssh ready"`
 	ClockSynced bool   `json:"clockSynced"`
 	Reused      bool   `json:"reused" jsonschema:"true when the VM was already running"`
+	// Shares lists the folders mapped into Windows, e.g. "/Users/me/project -> Z:".
+	Shares []string `json:"shares,omitempty"`
+}
+
+func shareSummary(specs []share.Spec) []string {
+	var out []string
+	for _, s := range specs {
+		line := s.Dir + " -> " + s.Target()
+		if s.ReadOnly {
+			line += " (read-only)"
+		}
+		out = append(out, line)
+	}
+	return out
 }
 
 type downInput struct {
@@ -59,6 +78,7 @@ type statusOutput struct {
 	ImageBuilt bool          `json:"imageBuilt" jsonschema:"false means the user must run 'microwave setup' first"`
 	SSHPort    int           `json:"sshPort,omitempty"`
 	VNCPort    int           `json:"vncPort,omitempty"`
+	Shares     []string      `json:"shares,omitempty" jsonschema:"shared Mac folders mapped into Windows"`
 	Users      []lock.Holder `json:"users" jsonschema:"agents currently holding the VM"`
 }
 
@@ -83,28 +103,73 @@ func up(ctx context.Context, _ *sdk.CallToolRequest, in upInput) (*sdk.CallToolR
 	if err := ops.RequireImage(); err != nil {
 		return nil, upOutput{}, err
 	}
+	if err := requireAbsoluteShares(in.Share, in.ShareReadOnly); err != nil {
+		return nil, upOutput{}, err
+	}
+	specs, err := share.ParseAll(in.Share, in.ShareReadOnly)
+	if err != nil {
+		return nil, upOutput{}, err
+	}
+	opts := vm.UpOptions{VNC: in.VNC, Offline: in.Offline, Cold: in.Cold, Shares: specs}
+	if err := opts.Validate(); err != nil {
+		return nil, upOutput{}, err
+	}
 	var out upOutput
-	err := ops.WithMutex(ctx, func() error {
+	err = ops.WithMutex(ctx, func() error {
 		if vm.Running() {
+			if err := checkRunningShares(specs); err != nil {
+				return err
+			}
 			out = runningOutput()
 			return nil
 		}
 		if err := ops.RequireNoAdmin(); err != nil {
 			return err
 		}
-		ready, err := vm.Up(ctx, vm.UpOptions{VNC: in.VNC, Offline: in.Offline, Cold: in.Cold})
+		ready, err := vm.Up(ctx, opts)
 		if err != nil {
 			return err
 		}
-		out = upOutput{"127.0.0.1", ready.SSHPort, ready.VNCPort, ready.TotalMs, ready.ClockSynced, false}
+		out = upOutput{"127.0.0.1", ready.SSHPort, ready.VNCPort, ready.TotalMs, ready.ClockSynced, false, shareSummary(ready.Shares)}
 		return nil
 	})
 	return nil, out, err
 }
 
+// requireAbsoluteShares: the server's working directory is not the caller's,
+// so "." would share whatever folder the MCP server happened to start in.
+func requireAbsoluteShares(lists ...[]string) error {
+	for _, list := range lists {
+		for _, arg := range list {
+			if !strings.HasPrefix(arg, "/") && !strings.HasPrefix(arg, "~/") {
+				return fmt.Errorf("share %q: the Mac folder must be an absolute path (or start with ~/)", arg)
+			}
+		}
+	}
+	return nil
+}
+
+// checkRunningShares refuses a share request the running VM was not started
+// with: shares only exist from a fresh start, and silently ignoring them
+// would hand the agent a VM without the folder it asked for.
+func checkRunningShares(want []share.Spec) error {
+	if len(want) == 0 {
+		return nil
+	}
+	var have []share.Spec
+	if ready := vm.Status().Ready; ready != nil {
+		have = ready.Shares
+	}
+	if !share.Same(want, have) {
+		return errors.New("the VM is already running without those shared folders; shares only apply to a fresh start: stop it with windows_down, then windows_up again")
+	}
+	return nil
+}
+
 func runningOutput() upOutput {
 	out := upOutput{Host: "127.0.0.1", SSHPort: config.VM().SSHPort, Reused: true}
 	if ready := vm.Status().Ready; ready != nil {
+		out.Shares = shareSummary(ready.Shares)
 		out.SSHPort, out.VNCPort, out.TotalMs, out.ClockSynced = ready.SSHPort, ready.VNCPort, ready.TotalMs, ready.ClockSynced
 	}
 	return out
@@ -140,6 +205,7 @@ func status(_ context.Context, _ *sdk.CallToolRequest, _ struct{}) (*sdk.CallToo
 	}
 	if info.Ready != nil {
 		out.SSHPort, out.VNCPort = info.Ready.SSHPort, info.Ready.VNCPort
+		out.Shares = shareSummary(info.Ready.Shares)
 	}
 	return nil, out, nil
 }

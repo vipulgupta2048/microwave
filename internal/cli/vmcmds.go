@@ -10,6 +10,7 @@ import (
 	"github.com/vipulgupta2048/microwave/internal/brand"
 	"github.com/vipulgupta2048/microwave/internal/config"
 	"github.com/vipulgupta2048/microwave/internal/ops"
+	"github.com/vipulgupta2048/microwave/internal/share"
 	"github.com/vipulgupta2048/microwave/internal/ui"
 	"github.com/vipulgupta2048/microwave/internal/vm"
 )
@@ -44,9 +45,10 @@ var phaseLabel = map[vm.Phase]string{
 	vm.PhaseClock:   "ready",
 }
 
+func ms(v int64) time.Duration { return time.Duration(max(v, 0)) * time.Millisecond }
+
 // upSteps splits the cumulative *Ms fields of vm.Ready into per-phase rows.
 func upSteps(r vm.Ready) []ui.StepRow {
-	ms := func(v int64) time.Duration { return time.Duration(max(v, 0)) * time.Millisecond }
 	clock := "not synced"
 	if r.ClockSynced {
 		clock = "synced"
@@ -58,32 +60,52 @@ func upSteps(r vm.Ready) []ui.StepRow {
 	if r.Cold {
 		// No saved state: QEMU starts, Windows boots from disk with the real
 		// clock, so there is no restore and no clock step.
-		return []ui.StepRow{
+		rows := []ui.StepRow{
 			{Label: "prepare", Detail: "throwaway overlay", D: ms(r.PrepareMs)},
 			{Label: "boot", Detail: "cold boot from disk", D: ms(r.SSHReadyMs - r.PrepareMs)},
-			{Label: "ssh", Detail: ssh, D: ms(r.TotalMs - r.SSHReadyMs)},
+			{Label: "ssh", Detail: ssh, D: ms(r.TotalMs - r.SSHReadyMs - r.ShareMs)},
 		}
+		return withShareRow(rows, r)
 	}
-	return []ui.StepRow{
+	rows := []ui.StepRow{
 		{Label: "prepare", Detail: "throwaway overlay", D: ms(r.PrepareMs)},
 		{Label: "restore", Detail: "warm state loaded", D: ms(r.RestoreMs - r.PrepareMs)},
 		{Label: "ssh", Detail: ssh, D: ms(r.SSHReadyMs - r.RestoreMs)},
-		{Label: "clock", Detail: clock, D: ms(r.TotalMs - r.SSHReadyMs)},
+		{Label: "clock", Detail: clock, D: ms(r.TotalMs - r.SSHReadyMs - r.ShareMs)},
 	}
+	return withShareRow(rows, r)
+}
+
+// withShareRow appends the share step when folders were mapped.
+func withShareRow(rows []ui.StepRow, r vm.Ready) []ui.StepRow {
+	if len(r.Shares) > 0 {
+		rows = append(rows, ui.StepRow{Label: "share", Detail: fmt.Sprintf("%d folder(s) mapped", len(r.Shares)), D: ms(r.ShareMs)})
+	}
+	return rows
+}
+
+// shareLine is "<mac folder> -> <guest target> (read-only)".
+func shareLine(s share.Spec) string {
+	line := fmt.Sprintf("%s -> %s", s.Dir, s.Target())
+	if s.ReadOnly {
+		line += " (read-only)"
+	}
+	return line
 }
 
 // readyPayload is the stable JSON shape of a started VM.
 type readyPayload struct {
-	Host        string `json:"host"`
-	SSHPort     int    `json:"sshPort"`
-	User        string `json:"user"`
-	VNCPort     int    `json:"vncPort,omitempty"`
-	PrepareMs   int64  `json:"prepareMs"`
-	RestoreMs   int64  `json:"restoreMs"`
-	SSHReadyMs  int64  `json:"sshReadyMs"`
-	TotalMs     int64  `json:"totalMs"`
-	ClockSynced bool   `json:"clockSynced"`
-	Reused      bool   `json:"reused,omitempty"`
+	Host        string       `json:"host"`
+	SSHPort     int          `json:"sshPort"`
+	User        string       `json:"user"`
+	VNCPort     int          `json:"vncPort,omitempty"`
+	Shares      []share.Spec `json:"shares,omitempty"`
+	PrepareMs   int64        `json:"prepareMs"`
+	RestoreMs   int64        `json:"restoreMs"`
+	SSHReadyMs  int64        `json:"sshReadyMs"`
+	TotalMs     int64        `json:"totalMs"`
+	ClockSynced bool         `json:"clockSynced"`
+	Reused      bool         `json:"reused,omitempty"`
 }
 
 func newReadyPayload(r vm.Ready, reused bool) readyPayload {
@@ -91,7 +113,7 @@ func newReadyPayload(r vm.Ready, reused bool) readyPayload {
 		Host: "127.0.0.1", SSHPort: r.SSHPort, User: config.VM().User, VNCPort: r.VNCPort,
 		PrepareMs: r.PrepareMs, RestoreMs: r.RestoreMs - r.PrepareMs,
 		SSHReadyMs: r.SSHReadyMs - r.RestoreMs, TotalMs: r.TotalMs,
-		ClockSynced: r.ClockSynced, Reused: reused,
+		ClockSynced: r.ClockSynced, Reused: reused, Shares: r.Shares,
 	}
 }
 
@@ -105,22 +127,40 @@ func (a *app) upReceipt(r vm.Ready, reused bool) {
 	if r.VNCPort > 0 {
 		rows = append(rows, [2]string{"vnc", fmt.Sprintf("127.0.0.1:%d  (open it with: %s vnc)", r.VNCPort, brand.Name)})
 	}
+	for _, spec := range r.Shares {
+		rows = append(rows, [2]string{"share", shareLine(spec)})
+	}
 	rows = append(rows, [2]string{"mcp", brand.Name + " mcp"})
 	a.out.Receipt(title, rows, fmt.Sprintf(`%s exec -- ver`, brand.Name))
 }
 
 func (a *app) upCmd() *cobra.Command {
-	var opts vm.UpOptions
+	var (
+		opts             vm.UpOptions
+		shares, sharesRO []string
+	)
 	cmd := &cobra.Command{
 		Use:   "up",
 		Short: "Start Windows from the saved warm state (about 2-3 s)",
 		Args:  cobra.NoArgs,
+		Example: "  " + brand.Name + " up --share ./project            # shows up as Z: in Windows\n" +
+			"  " + brand.Name + " up --share ./src:Y: --share-ro '~/docs:C:\\docs'",
 	}
 	flags := cmd.Flags()
 	flags.BoolVar(&opts.VNC, "vnc", false, "also listen for VNC on 127.0.0.1 (see: vnc)")
 	flags.BoolVar(&opts.Offline, "offline", false, "no guest internet; only the SSH forward")
 	flags.BoolVar(&opts.Cold, "cold", false, "cold-boot the base image instead of restoring the warm state")
+	flags.StringArrayVar(&shares, "share", nil, "share a Mac folder with Windows: <folder>[:<drive or guest path>] (repeatable)")
+	flags.StringArrayVar(&sharesRO, "share-ro", nil, "like --share, but Windows can only read it")
 	cmd.RunE = a.run(upDeadline, func(ctx context.Context, _ *cobra.Command, _ []string) error {
+		specs, err := share.ParseAll(shares, sharesRO)
+		if err != nil {
+			return usage(err)
+		}
+		opts.Shares = specs
+		if err := opts.Validate(); err != nil {
+			return usage(err)
+		}
 		return a.up(ctx, opts)
 	})
 	return cmd
@@ -164,6 +204,9 @@ func (a *app) startVM(ctx context.Context, opts vm.UpOptions) (vm.Ready, error) 
 	if opts.Cold {
 		labels = coldPhaseLabel
 	}
+	if len(opts.Shares) > 0 {
+		labels = withShareLabel(labels)
+	}
 	step := a.out.Step(labels[""])
 	opts.OnPhase = func(p vm.Phase, _ time.Duration) {
 		if label, ok := labels[p]; ok {
@@ -180,15 +223,30 @@ func (a *app) startVM(ctx context.Context, opts vm.UpOptions) (vm.Ready, error) 
 	return ready, nil
 }
 
+// withShareLabel makes the clock phase announce the share step after it.
+func withShareLabel(labels map[vm.Phase]string) map[vm.Phase]string {
+	out := make(map[vm.Phase]string, len(labels)+1)
+	for k, v := range labels {
+		out[k] = v
+	}
+	// A cold boot has no clock phase: sharing follows ssh directly.
+	if out[vm.PhaseSSH] == "ready" {
+		out[vm.PhaseSSH] = "mapping shared folders"
+	}
+	out[vm.PhaseClock] = "mapping shared folders"
+	out[vm.PhaseShare] = "ready"
+	return out
+}
+
 // alreadyUp reports the running VM; the flags cannot change a running guest.
 func (a *app) alreadyUp(opts vm.UpOptions) error {
 	status := vm.Status()
 	if status.Ready == nil {
 		return fmt.Errorf("the VM is running but not ready; check: %s status", brand.Name)
 	}
-	if opts.VNC && status.Ready.VNCPort == 0 || opts.Offline || opts.Cold {
+	if opts.VNC && status.Ready.VNCPort == 0 || opts.Offline || opts.Cold || !sharesMatch(opts.Shares, status.Ready.Shares) {
 		return ui.Explain("the VM is already running without those options",
-			"--vnc, --offline and --cold only apply to a fresh start", brand.Name+" reset  (then up with the flags)")
+			"--vnc, --offline, --cold, --share and --share-ro only apply to a fresh start", brand.Name+" reset  (then up with the flags)")
 	}
 	a.out.Emit("up", newReadyPayload(*status.Ready, true))
 	a.upReceipt(*status.Ready, true)
@@ -312,4 +370,10 @@ func (a *app) resetCmd() *cobra.Command {
 		})
 	})
 	return cmd
+}
+
+// sharesMatch is true when no shares were asked for, or the running VM
+// already has exactly those.
+func sharesMatch(want, have []share.Spec) bool {
+	return len(want) == 0 || share.Same(want, have)
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/vipulgupta2048/microwave/internal/config"
 	"github.com/vipulgupta2048/microwave/internal/image"
 	"github.com/vipulgupta2048/microwave/internal/lock"
+	"github.com/vipulgupta2048/microwave/internal/share"
 	"github.com/vipulgupta2048/microwave/internal/ui"
 	"github.com/vipulgupta2048/microwave/internal/vm"
 )
@@ -23,6 +24,7 @@ type statusPayload struct {
 	QEMUPid    int           `json:"qemuPid,omitempty"`
 	SSHPort    int           `json:"sshPort,omitempty"`
 	VNCPort    int           `json:"vncPort,omitempty"`
+	Shares     []share.Spec  `json:"shares,omitempty"`
 	Keep       bool          `json:"keep"`
 	Users      []lock.Holder `json:"users"`
 	StrayQEMU  []int         `json:"strayQemu"`
@@ -42,7 +44,7 @@ func newStatusPayload(s vm.StatusInfo, built bool, now time.Time) statusPayload 
 		p.UptimeMs = max(now.UnixMilli()-s.StartedAt, 0)
 	}
 	if s.Ready != nil {
-		p.SSHPort, p.VNCPort = s.Ready.SSHPort, s.Ready.VNCPort
+		p.SSHPort, p.VNCPort, p.Shares = s.Ready.SSHPort, s.Ready.VNCPort, s.Ready.Shares
 	}
 	return p
 }
@@ -93,6 +95,9 @@ func (a *app) printStatus(s vm.StatusInfo, built bool, now time.Time) {
 	}
 	a.out.Table([]string{"STATE", "UP", "SSH", "QEMU", "USERS"},
 		[][]string{{state, uptime, ssh, pidText(s.QEMUPid), users(s.Users)}})
+	for _, spec := range payload.Shares {
+		a.out.Line("  share  %s", shareLine(spec))
+	}
 	a.out.Line("")
 	a.out.Line("  %s", a.out.Dim(statusFooter(s)))
 	if len(s.StrayQEMU) > 0 {

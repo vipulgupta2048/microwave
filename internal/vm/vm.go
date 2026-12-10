@@ -20,6 +20,7 @@ import (
 	"github.com/vipulgupta2048/microwave/internal/lock"
 	"github.com/vipulgupta2048/microwave/internal/qemu"
 	"github.com/vipulgupta2048/microwave/internal/qmp"
+	"github.com/vipulgupta2048/microwave/internal/share"
 	"github.com/vipulgupta2048/microwave/internal/sshx"
 )
 
@@ -155,12 +156,12 @@ func copyFile(from, to string, mode os.FileMode) error {
 
 // spawnSupervisor starts `<this binary> __supervise <plan>` detached in its
 // own session with stdio on supervisor.log, so it outlives this process.
-func spawnSupervisor(args []string, cleanup []string) error {
+func spawnSupervisor(args []string, cleanup []string, shares []share.Spec) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return fmt.Errorf("find own executable: %w", err)
 	}
-	plan, err := json.Marshal(supervisorPlan{Args: args, Cleanup: cleanup})
+	plan, err := json.Marshal(supervisorPlan{Args: args, Cleanup: cleanup, Shares: shares})
 	if err != nil {
 		return fmt.Errorf("encode supervisor plan: %w", err)
 	}
@@ -201,6 +202,9 @@ func setVNCPassword(ctx context.Context, client *qmp.Client) (string, error) {
 // Up starts the VM from the warm state (or cold-boots it) and returns once
 // SSH works. On failure it tears down whatever it started.
 func Up(ctx context.Context, o UpOptions) (ready Ready, err error) {
+	if err := o.Validate(); err != nil {
+		return Ready{}, err
+	}
 	timer := stepTimer{start: time.Now(), onPhase: o.OnPhase}
 	meta, err := requireWarmImage()
 	if err != nil {
@@ -243,7 +247,7 @@ func Up(ctx context.Context, o UpOptions) (ready Ready, err error) {
 	if err != nil {
 		return Ready{}, fmt.Errorf("build qemu args: %w", err)
 	}
-	if err := spawnSupervisor(args, []string{overlay, vars}); err != nil {
+	if err := spawnSupervisor(args, []string{overlay, vars}, o.Shares); err != nil {
 		return Ready{}, err
 	}
 	sshx.TouchActivity()
@@ -302,6 +306,15 @@ func bringUp(ctx context.Context, o UpOptions, meta *ImageMeta, ready *Ready, ti
 		res := sshx.Run(ctx, clockScript(time.Now()), sshx.Opts{Timeout: 15 * time.Second})
 		ready.ClockSynced = res.Code == 0
 		timer.done(PhaseClock)
+	}
+	if len(o.Shares) > 0 {
+		shareStart := timer.ms()
+		if err := mountShares(ctx, o.Shares); err != nil {
+			return err
+		}
+		ready.Shares = o.Shares
+		ready.ShareMs = timer.ms() - shareStart
+		timer.done(PhaseShare)
 	}
 	return nil
 }
