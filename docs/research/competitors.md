@@ -23,6 +23,13 @@ Caveat: web search only; many pages were summarised by a fast model, some fetche
 - Warm start: suspend/resume is fast (no number found).
 - Sources: https://docs.parallels.com/parallels-desktop-developers-guide/command-line-interface-utility , https://parallels.com/products/desktop/buy/ , https://kb.parallels.com/br/123511 , https://tidbits.com/watchlist/parallels-desktop-26/
 
+### VMPal (added 2026-12-10) -- the closest direct competitor
+- Mac VM app for Apple Silicon from the TablePlus team, first release 2026-10-06. Runs macOS, Linux and Windows 11 guests; Windows runs on its own engine, not Apple's Virtualization framework. Needs macOS 26+.
+- Built for agents: a built-in MCP server lets an agent see the screen, control the VM and run commands; one-click setup for several agent CLIs. Snapshots of a running or stopped VM, restored "in seconds" (vendor claim, no number found).
+- Paid: $69 once per Mac (launch price $34.50), one year of updates. Closed source, GUI app.
+- Gaps vs microwave (unverified): no published start time, no per-shell exec routing, no multi-agent leasing, not free.
+- Sources: https://www.ithinkdiff.com/vmpal-virtual-machines-apple-silicon-mac-ai-agents/ , https://notes.nicolasdeville.com/apps/vmpal/ , https://windowsforum.com/news/vmpal-for-apple-silicon-macs-run-windows-11-vms-and-ai-coding-agents.447423/
+
 ### Tart / Cirrus Labs
 - Virtualization.framework; macOS and Linux guests only. Fast OCI-style image push/pull, clone, run. Fair Source license 0.9 (limit 100 "users" = CPU cores) per LICENSE; check terms.
 - Windows: stock Tart does not support it. An experimental community fork (Mustafa Akin) boots Win11 ARM64 via two private/undocumented Apple VZ settings; needs macOS 26.6/27; no audio; fragile. 

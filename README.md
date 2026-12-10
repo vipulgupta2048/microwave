@@ -84,7 +84,7 @@ Exit codes: `0` ok · `1` failed (or the guest's own code for `exec`) · `2` set
 
 Tools: `windows_up`, `windows_down`, `windows_status`, `windows_exec`, `windows_copy_in`, `windows_copy_out`, `windows_screenshot` (returns the image), `windows_terminal_open`, `windows_type`, `windows_key`, `windows_click`, `windows_clipboard`, `windows_terminal_close`.
 
-**Skill.** `microwave skill > ~/.claude/skills/microwave/SKILL.md` (or your agent's skills folder) teaches an agent when and how to use it.
+**Skill.** `microwave skill` prints a standard `SKILL.md` that teaches any agent when and how to use it. Save it as `microwave/SKILL.md` in your agent's skills folder, or append it to your project's `AGENTS.md`.
 
 **Many agents, one VM.** Agents share the VM through file leases in the cache dir. Text work (`exec`, `cp`) runs in parallel. Desktop work (`term`) is one agent at a time, and the rest wait their turn. Admin work (`setup`, `bench`, `reset`) runs alone. `down` refuses while someone is mid-call (`--force` overrides).
 
