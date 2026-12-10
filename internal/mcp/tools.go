@@ -319,14 +319,14 @@ type pointInput struct {
 
 type clickInput struct {
 	pointInput
-	Button string `json:"button,omitempty" jsonschema:"left (default), right or middle"`
-	Double bool   `json:"double,omitempty" jsonschema:"double-click"`
+	Button *string `json:"button,omitempty" jsonschema:"left (default), right or middle"`
+	Double bool    `json:"double,omitempty" jsonschema:"double-click"`
 }
 
 type scrollInput struct {
 	pointInput
 	Direction string `json:"direction" jsonschema:"up or down"`
-	Amount    int    `json:"amount,omitempty" jsonschema:"wheel notches, 1-50 (default 3)"`
+	Amount    *int   `json:"amount,omitempty" jsonschema:"wheel notches, 1-50 (default 3)"`
 }
 
 type dragInput struct {
@@ -446,32 +446,49 @@ func move(ctx context.Context, _ *sdk.CallToolRequest, in pointInput) (*sdk.Call
 	return nil, doneOutput{err == nil}, err
 }
 
+// clickButton is the button a click uses: left unless the caller named one.
+// A button that was supplied is always validated, even an empty one.
+func clickButton(in clickInput) (string, error) {
+	button := "left"
+	if in.Button != nil {
+		button = *in.Button
+	}
+	return button, desktop.CheckButton(button)
+}
+
+// scrollAmount is the notch count of a scroll: 3 unless the caller named
+// one. An amount that was supplied is always validated, even 0.
+func scrollAmount(in scrollInput) (int, error) {
+	amount := 3
+	if in.Amount != nil {
+		amount = *in.Amount
+	}
+	return amount, desktop.CheckScroll(in.Direction, amount)
+}
+
 func click(ctx context.Context, _ *sdk.CallToolRequest, in clickInput) (*sdk.CallToolResult, doneOutput, error) {
-	button := orDefault(in.Button, "left")
 	if err := desktop.CheckPoint(in.X, in.Y); err != nil {
 		return nil, doneOutput{}, err
 	}
-	if err := desktop.CheckButton(button); err != nil {
+	button, err := clickButton(in)
+	if err != nil {
 		return nil, doneOutput{}, err
 	}
-	err := desktopCall(ctx, "click", lock.ModeDesktop, func(ctx context.Context) error {
+	err = desktopCall(ctx, "click", lock.ModeDesktop, func(ctx context.Context) error {
 		return desktop.Click(ctx, in.X, in.Y, button, in.Double)
 	})
 	return nil, doneOutput{err == nil}, err
 }
 
 func scroll(ctx context.Context, _ *sdk.CallToolRequest, in scrollInput) (*sdk.CallToolResult, doneOutput, error) {
-	amount := in.Amount
-	if amount == 0 {
-		amount = 3
-	}
 	if err := desktop.CheckPoint(in.X, in.Y); err != nil {
 		return nil, doneOutput{}, err
 	}
-	if err := desktop.CheckScroll(in.Direction, amount); err != nil {
+	amount, err := scrollAmount(in)
+	if err != nil {
 		return nil, doneOutput{}, err
 	}
-	err := desktopCall(ctx, "scroll", lock.ModeDesktop, func(ctx context.Context) error {
+	err = desktopCall(ctx, "scroll", lock.ModeDesktop, func(ctx context.Context) error {
 		return desktop.Scroll(ctx, in.X, in.Y, in.Direction, amount)
 	})
 	return nil, doneOutput{err == nil}, err

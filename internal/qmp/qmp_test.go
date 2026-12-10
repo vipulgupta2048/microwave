@@ -246,3 +246,58 @@ func TestPointerRejectsBadDisplay(t *testing.T) {
 		t.Error("zero-width display must fail")
 	}
 }
+
+// A gesture cut short after a button went down must still let it go.
+func TestCutShortGesturesRelease(t *testing.T) {
+	cases := map[string]struct {
+		timeout time.Duration // lands after the button went down
+		do      func(ctx context.Context, c *Client) error
+	}{
+		"click": {pressGap / 2, func(ctx context.Context, c *Client) error { return ClickAt(ctx, c, 0, 0, 800, 600, "right", 1) }},
+		"drag":  {pressGap * 3 / 2, func(ctx context.Context, c *Client) error { return DragFrom(ctx, c, 0, 0, 100, 100, 800, 600) }},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			sock, requests := recordQMP(t)
+			c, err := Dial(context.Background(), sock, time.Second)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer c.Close()
+			ctx, cancel := context.WithTimeout(context.Background(), tc.timeout)
+			defer cancel()
+			if err := tc.do(ctx, c); err == nil {
+				t.Fatal("the gesture should have timed out")
+			}
+			got := pointerTrace(t, requests())
+			downs, ups := 0, 0
+			for _, ev := range got {
+				switch {
+				case strings.HasSuffix(ev, ":down"):
+					downs++
+				case strings.HasSuffix(ev, ":up"):
+					ups++
+				}
+			}
+			if downs == 0 || ups < downs || !strings.HasSuffix(got[len(got)-1], ":up") {
+				t.Errorf("button left held: %v", got)
+			}
+		})
+	}
+}
+
+func TestLastPressIsNotFollowedByAGap(t *testing.T) {
+	sock, _ := recordQMP(t)
+	c, err := Dial(context.Background(), sock, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	start := time.Now()
+	if err := ClickAt(context.Background(), c, 0, 0, 800, 600, "left", 1); err != nil {
+		t.Fatal(err)
+	}
+	if took := time.Since(start); took >= 2*pressGap {
+		t.Errorf("one click took %v, want about one gap (%v)", took, pressGap)
+	}
+}

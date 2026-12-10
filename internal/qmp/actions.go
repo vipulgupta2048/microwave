@@ -151,13 +151,45 @@ func MoveTo(ctx context.Context, c *Client, x, y, width, height int) error {
 	return sendEvents(ctx, c, absEvents(x, y, width, height))
 }
 
-// press holds button down, waits, and lets go.
+// releaseTimeout bounds the best-effort button release after a failed gesture.
+const releaseTimeout = 2 * time.Second
+
+// release lets go of button on a fresh context, so a canceled or timed-out
+// gesture does not leave the guest holding it down for the next caller.
+func release(c *Client, button string) {
+	ctx, cancel := context.WithTimeout(context.Background(), releaseTimeout)
+	defer cancel()
+	_ = sendEvents(ctx, c, buttonEvent(button, false))
+}
+
+// press holds button down, waits, and lets go. If it fails after the button
+// went down, it still tries to release it.
 func press(ctx context.Context, c *Client, button string) error {
-	for _, down := range []bool{true, false} {
-		if err := sendEvents(ctx, c, buttonEvent(button, down)); err != nil {
-			return err
+	if err := sendEvents(ctx, c, buttonEvent(button, true)); err != nil {
+		release(c, button)
+		return err
+	}
+	if err := sleepCtx(ctx, pressGap); err != nil {
+		release(c, button)
+		return err
+	}
+	if err := sendEvents(ctx, c, buttonEvent(button, false)); err != nil {
+		release(c, button)
+		return err
+	}
+	return nil
+}
+
+// repeat presses button count times with a gap between presses (and none
+// after the last, so success is reported as soon as the gesture is done).
+func repeat(ctx context.Context, c *Client, button string, count int) error {
+	for i := 0; i < count; i++ {
+		if i > 0 {
+			if err := sleepCtx(ctx, pressGap); err != nil {
+				return err
+			}
 		}
-		if err := sleepCtx(ctx, pressGap); err != nil {
+		if err := press(ctx, c, button); err != nil {
 			return err
 		}
 	}
@@ -170,12 +202,7 @@ func ClickAt(ctx context.Context, c *Client, x, y, width, height int, button str
 	if err := MoveTo(ctx, c, x, y, width, height); err != nil {
 		return err
 	}
-	for i := 0; i < count; i++ {
-		if err := press(ctx, c, button); err != nil {
-			return err
-		}
-	}
-	return nil
+	return repeat(ctx, c, button, count)
 }
 
 // ScrollAt moves to screen pixel (x, y) and turns the wheel `amount` notches
@@ -184,12 +211,7 @@ func ScrollAt(ctx context.Context, c *Client, x, y, width, height int, direction
 	if err := MoveTo(ctx, c, x, y, width, height); err != nil {
 		return err
 	}
-	for i := 0; i < amount; i++ {
-		if err := press(ctx, c, "wheel-"+direction); err != nil {
-			return err
-		}
-	}
-	return nil
+	return repeat(ctx, c, "wheel-"+direction, amount)
 }
 
 // dragSteps is how many intermediate pointer positions a drag passes
@@ -197,7 +219,7 @@ func ScrollAt(ctx context.Context, c *Client, x, y, width, height int, direction
 const dragSteps = 10
 
 // DragFrom presses the left button at (x1, y1), moves to (x2, y2) in steps
-// and releases there.
+// and releases there. If a step fails it still releases the button.
 func DragFrom(ctx context.Context, c *Client, x1, y1, x2, y2, width, height int) error {
 	if err := MoveTo(ctx, c, x1, y1, width, height); err != nil {
 		return err
@@ -206,22 +228,33 @@ func DragFrom(ctx context.Context, c *Client, x1, y1, x2, y2, width, height int)
 		return err
 	}
 	if err := sendEvents(ctx, c, buttonEvent("left", true)); err != nil {
+		release(c, "left")
 		return err
 	}
+	if err := dragPath(ctx, c, x1, y1, x2, y2, width, height); err != nil {
+		release(c, "left")
+		return err
+	}
+	if err := sendEvents(ctx, c, buttonEvent("left", false)); err != nil {
+		release(c, "left")
+		return err
+	}
+	return nil
+}
+
+// dragPath moves the held pointer from (x1, y1) to (x2, y2) in dragSteps steps.
+func dragPath(ctx context.Context, c *Client, x1, y1, x2, y2, width, height int) error {
 	for step := 1; step <= dragSteps; step++ {
-		x := x1 + (x2-x1)*step/dragSteps
-		y := y1 + (y2-y1)*step/dragSteps
 		if err := sleepCtx(ctx, pressGap); err != nil {
 			return err
 		}
+		x := x1 + (x2-x1)*step/dragSteps
+		y := y1 + (y2-y1)*step/dragSteps
 		if err := MoveTo(ctx, c, x, y, width, height); err != nil {
 			return err
 		}
 	}
-	if err := sleepCtx(ctx, pressGap); err != nil {
-		return err
-	}
-	return sendEvents(ctx, c, buttonEvent("left", false))
+	return sleepCtx(ctx, pressGap)
 }
 
 // Screendump writes the current display as PNG to an absolute host path.
