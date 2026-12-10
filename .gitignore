@@ -13,5 +13,3 @@ launch/**/*.wav
 launch/**/*.mp4
 launch/**/*.png
 launch/**/*.jpg
-npm/bin/
-npm/LICENSE
