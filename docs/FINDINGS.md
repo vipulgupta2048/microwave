@@ -58,4 +58,4 @@ chose Go anyway, deliberately:
 - **Port risk is real but bounded.** The engine is ~3.7k lines whose value
   is in its *lessons* (comments, numbers, edge cases), not its syntax. We
   ported the lessons line by line and re-verified on a real VM.
-- **Distribution.** GoReleaser → Homebrew tap and `curl | sh` with checksums.
+- **Distribution.** `go install` builds it from source in one command, with no release tooling.

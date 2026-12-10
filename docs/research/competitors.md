@@ -23,6 +23,17 @@ Caveat: web search only; many pages were summarised by a fast model, some fetche
 - Warm start: suspend/resume is fast (no number found).
 - Sources: https://docs.parallels.com/parallels-desktop-developers-guide/command-line-interface-utility , https://parallels.com/products/desktop/buy/ , https://kb.parallels.com/br/123511 , https://tidbits.com/watchlist/parallels-desktop-26/
 
+### VMPal (checked on vmpal.com, 2026-12-10) -- the closest direct competitor
+- Mac VM app for Apple Silicon from the TablePlus team, first release 2026-10-06, version 0.132 now. Needs macOS 26+. Guests: macOS, Windows 11 (its own engine), Ubuntu, Fedora; GPU acceleration in all of them (Windows: Direct3D 11/12, OpenGL 4.6, up to 5K, 120 Hz, TPM 2.0, USB).
+- Price: free for individuals, students, teachers and non-profits, including commercial work; Fleet $6/device/month for teams; "we'll make it open source" later. (Launch coverage quoted $69 once; the pricing page no longer does.)
+- Installs Windows for you in one click (no ISO needed). Persistent VMs with snapshots (running or stopped, "roll back in seconds", no number published), instant copy-on-write clones, shared folders, clipboard with files, drag and drop, port forwarding, import from Parallels.
+- Agents: built-in MCP with one-click setup for several agent CLIs and editors; per-VM "allow agent control" switch; agents get vmpal's full help and guides through MCP. `vmpal ui` reads the screen as a tree of windows, buttons and text (including UAC prompts), clicks, types, screenshots; auto sign-in; `exec --admin` runs elevated.
+- CLI `vmpal` (docker-like): create, clone, exec, cp, run (a fresh clone per command, deleted after, `--isolated`, `--copy-in/--copy-out`), snapshots, Hub scripts, `--json`, documented exit codes, GitHub Actions and GitLab CI guides.
+- Beyond VMs: Docker containers without Docker Desktop, remote control of Macs over SSH, iPhone/iPad/Android/simulator control with MCP, fleet management and MDM.
+- Where microwave still differs (their side unverified): a measured 2.0 s start from a saved running state on every `up`; disposable by default; 8 agents sharing one VM with leases; per-shell exec (cmd, PowerShell, pwsh, Git Bash, WSL); MIT open source today; no shared folders or clipboard bridge by default; macOS 15+.
+- Distribution seen: launch post on X from the TablePlus account, a Hacker News post, Laravel News, iThinkDiff, WindowsForum, AI tool directories (everydev.ai, vibeleaderboard.ai, aipromonow.com, scaleninja comparisons), AlternativeTo as a Parallels alternative, site in 5 languages. Not found on Product Hunt, Reddit or MCP registries.
+- Sources: https://vmpal.com/ , https://vmpal.com/pricing , https://vmpal.com/docs/command-line , https://vmpal.com/docs/command-line/commands , https://vmpal.com/docs/command-line/ci , https://news.ycombinator.com/item?id=49977434 , https://laravel-news.com/vmpal-ai-agent-virtual-machine , https://x.com/TablePlus/status/2107323861205491790
+
 ### Tart / Cirrus Labs
 - Virtualization.framework; macOS and Linux guests only. Fast OCI-style image push/pull, clone, run. Fair Source license 0.9 (limit 100 "users" = CPU cores) per LICENSE; check terms.
 - Windows: stock Tart does not support it. An experimental community fork (Mustafa Akin) boots Win11 ARM64 via two private/undocumented Apple VZ settings; needs macOS 26.6/27; no audio; fragile. 

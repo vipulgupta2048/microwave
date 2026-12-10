@@ -13,7 +13,7 @@ Sourced baseline (clig.dev, fetched) [verified] https://clig.dev
 Other summaries: https://dev.to/chengyixu/the-12-rules-of-great-cli-ux-lessons-from-building-30-developer-tools-39o6 , https://www.atlassian.com/blog/it-teams/10-design-principles-for-delightful-clis , https://no-color.org
 Charm v2 (Bubble Tea/Lip Gloss/Bubbles went v2 on 2026-02-23: new renderer, synchronized rendering, richer input) [verified] https://charm.land/blog/v2/
 
-10 rules (rules 1-6 grounded in clig.dev; the style specifics are [inference] from patterns in uv/Bun/Fly/Vercel/Claude Code output, which I could not fetch):
+10 rules (rules 1-6 grounded in clig.dev; the style specifics are [inference] from patterns in uv/Bun/Fly/Vercel and agent CLI output, which I could not fetch):
 1. First byte in <100 ms. Print the plan line immediately ("Booting win11-arm64 ...") before slow work.
 2. Spinner on stderr, result on stdout. Spinner only when stderr is a TTY; in pipes/CI print plain line-per-step.
 3. Elapsed time, not ETA, for unknowable steps (boot, SSH ready). ETA/bars only for byte-countable work (image download, with MB/s). A wrong ETA is worse than none. Warm start is the product: always show the elapsed timer.
@@ -82,7 +82,7 @@ Sound: one music bed, soft keyclick/tick for timer, a single "ding" at ready; no
 ## 3. Language choice
 
 Data points:
-- Bun --compile hello-world: 96 MB, ~10 ms; pkg SEA 119 MB/60 ms; Deno 93 MB/50 ms (Linux x64, single machine, best of 5). Real CLI (claude-code 1.0.100): Bun 108 MB / 510 ms first --version; with --bytecode 190 MB / 530 ms [verified] https://yao-pkg.github.io/pkg/guide/vs-bun-deno (vendor-adjacent, n=1)
+- Bun --compile hello-world: 96 MB, ~10 ms; pkg SEA 119 MB/60 ms; Deno 93 MB/50 ms (Linux x64, single machine, best of 5). Real CLI (a large agent CLI): Bun 108 MB / 510 ms first --version; with --bytecode 190 MB / 530 ms [verified] https://yao-pkg.github.io/pkg/guide/vs-bun-deno (vendor-adjacent, n=1)
 - Real Bun CLI (gg2) with hyperfine: 58 MB, 87 ms baseline; --bytecode --production 60 MB, ~80 ms [verified] https://www.peterbe.com/plog/optimizing-bun-compiled-binary-for-gg2
 - Bun vs Node on a CLI: 104 ms vs 64 ms wall [reported] https://tigrisdata.com/blog/using-bun-and-benchmark/
 - Node SEA: stable 1.1 "active development", `node --build-sea` since v25.5; macOS arm64 supported, must ad-hoc codesign; single-file bundle required; code cache helps startup; cross-target builds must disable code cache/snapshot; native addons awkward [verified] https://nodejs.org/api/single-executable-applications.html
