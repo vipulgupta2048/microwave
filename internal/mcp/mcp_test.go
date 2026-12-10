@@ -36,7 +36,8 @@ func TestServerListsEveryTool(t *testing.T) {
 	}
 	for _, name := range []string{"windows_up", "windows_down", "windows_status", "windows_exec", "windows_copy_in",
 		"windows_copy_out", "windows_screenshot", "windows_terminal_open", "windows_type", "windows_key",
-		"windows_click", "windows_move", "windows_scroll", "windows_drag", "windows_clipboard"} {
+		"windows_click", "windows_move", "windows_scroll", "windows_drag", "windows_clipboard", "windows_terminal_close",
+		"windows_ui_tree", "windows_ui_find", "windows_ui_click", "windows_ui_wait", "windows_ocr", "windows_clipboard_set"} {
 		if !got[name] {
 			t.Errorf("tool %s is not registered", name)
 		}
@@ -112,5 +113,15 @@ func TestScrollAmountValidatesWhatWasSupplied(t *testing.T) {
 	}
 	if _, err := scrollAmount(scrollInput{Direction: "left"}); err == nil {
 		t.Error("direction left must be rejected")
+	}
+}
+
+func TestScopeKeepsAnExplicitZeroDepth(t *testing.T) {
+	zero := 0
+	if got := (scopeInput{Depth: &zero}).scope(8, 400).Depth; got != 0 {
+		t.Errorf("depth 0 became %d", got)
+	}
+	if got := (scopeInput{}).scope(8, 400).Depth; got != 8 {
+		t.Errorf("omitted depth = %d, want the default 8", got)
 	}
 }

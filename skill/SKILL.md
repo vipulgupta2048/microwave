@@ -31,6 +31,17 @@ microwave term open --host wt --shell cmd -- <command>   real terminal window (o
 microwave term type "text" | key enter | shot -o t.png | clipboard | close
 microwave term move 400 300 | click 400 300 [--button right|middle] [--double] | scroll 400 300 down [--amount 5] | drag 100 200 300 400
                                                mouse; x,y are pixels of the 800x600 screenshot (0,0 top-left), out of range is rejected
+microwave term clipboard set "text"            put text on the Windows clipboard (no argument: read stdin)
+microwave term ui tree [--desktop | --window T] [--depth 8] [--max 400] [--all]
+                                               UI Automation tree as elements: role, name, automationId, value,
+                                               state, actions, bounds and center in screenshot pixels, ref
+microwave term ui find [text] [--role R] [--name N] [--id I] [--exact] [--foreground] [--ocr]
+                                               best matches first, with their ancestor path; exit 1 when none
+microwave term ui click [text] [same flags] [--index 0] [--ref 12.34] [--mouse] [--button right] [--double]
+                                               UI Automation pattern when the element has one, else a real click
+microwave term ui wait [text] [same flags] [--timeout 30s] [--gone]
+                                               until it appears (or disappears); exit 1 on timeout
+microwave term ui ocr                          text on screen: lines and words with boxes (Windows OCR)
 microwave down [--force]                       stop and discard the VM
 microwave reset                                down + up: a clean machine
 ```
@@ -45,6 +56,16 @@ Other shapes (`--json`):
 - `status`: `{"running":true,"imageBuilt":true,"uptimeMs":134000,"users":[{"pid":1,"purpose":"exec"}],...}`
 - `screenshot`: `{"path":"/abs/windows-....png","width":800,"height":600}`
 - errors: `{"ok":false,"error":{"message":"...","why":"...","hint":"the fix command"}}`
+
+## Driving desktop apps
+
+Prefer elements to pixels: `term ui find` / `term ui click` by name are exact and survive layout
+changes; screenshots and `term click x y` are the fallback. Text matches are case-insensitive
+substrings (`--exact` for whole). `ui click` picks the best match (exact name, enabled, on screen
+first); check `find` first when several match, or click a `ref` it printed. After an action that
+opens something, `term ui wait` for it instead of sleeping. Apps without an accessibility tree (some
+games, remote viewers, canvas apps) and UAC prompts need `--ocr`: it reads the screenshot with
+Windows OCR, and `click --ocr` clicks the text with the real mouse.
 
 ## Exit codes
 
@@ -77,4 +98,5 @@ problem, the message says how to fix it (for example run `microwave setup` once)
 
 `microwave mcp` serves the same operations over stdio: `windows_up`, `windows_down`, `windows_status`,
 `windows_exec`, `windows_copy_in`, `windows_copy_out`, `windows_screenshot` (PNG image),
-`windows_terminal_open`, `windows_type`, `windows_key`, `windows_click`, `windows_move`, `windows_scroll`, `windows_drag`, `windows_clipboard`.
+`windows_terminal_open`, `windows_type`, `windows_key`, `windows_click`, `windows_move`, `windows_scroll`, `windows_drag`, `windows_clipboard`,
+`windows_clipboard_set`, `windows_terminal_close`, `windows_ui_tree`, `windows_ui_find`, `windows_ui_click`, `windows_ui_wait`, `windows_ocr`.
