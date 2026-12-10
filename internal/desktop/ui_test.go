@@ -1,9 +1,13 @@
 package desktop
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"math"
 	"strings"
 	"testing"
+	"time"
 )
 
 // sampleSnapshot is a Start menu shaped like the agent's output, on a guest
@@ -265,5 +269,105 @@ func TestCheckScopeAndSearch(t *testing.T) {
 func TestBatchRequestFitsCmd(t *testing.T) {
 	if maxEchoRequest+200 > 8191 {
 		t.Error("an echoed request must fit cmd's 8191-character line with the paths around it")
+	}
+}
+
+func TestParseTreeNeverKeepsABadParent(t *testing.T) {
+	// A root that names itself as its parent (a missing "p" decodes to 0)
+	// and a node whose parent comes later: find must end, not follow them.
+	raw := `{"snapshot":1,"screen":[800,600],"nodes":[
+{"d":0,"r":"window","n":"Root"},
+{"p":5,"d":1,"r":"button","n":"Orphan"}]}`
+	tree, err := parseTree([]byte(raw), 800, 600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range Find(tree, Query{Text: "o"}) {
+		if strings.Count(e.Path, ">") > 1 {
+			t.Errorf("path of %q loops: %q", e.Name, e.Path)
+		}
+	}
+}
+
+func TestFindRanksExactnessOnTheSelectedField(t *testing.T) {
+	raw := `{"snapshot":1,"screen":[800,600],"nodes":[
+{"p":-1,"d":0,"r":"window","n":"W","b":[0,0,800,600]},
+{"p":0,"d":1,"r":"button","n":"Save As","a":"SaveAs","b":[0,0,10,10],"e":true},
+{"p":0,"d":1,"r":"button","n":"Save","a":"Save","b":[20,0,10,10],"e":true}]}`
+	tree, err := parseTree([]byte(raw), 800, 600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []Query{{ID: "Save"}, {Name: "Save"}, {Text: "Save"}} {
+		if got := Find(tree, q); len(got) == 0 || got[0].AutomationID != "Save" {
+			t.Errorf("%+v: best match is %+v, want the exact one", q, got[0])
+		}
+	}
+}
+
+func TestSearchRefusesOCRInsideAWindow(t *testing.T) {
+	s := Search{Query: Query{Text: "OK"}, OCR: true, Scope: Scope{Window: "Notepad", Depth: 1, Max: 10}}
+	if err := s.Check(); err == nil {
+		t.Error("OCR cannot honour a window, so it must be refused")
+	}
+	s.Scope.Window = ""
+	if err := s.Check(); err != nil {
+		t.Errorf("OCR of the whole screen is fine: %v", err)
+	}
+}
+
+func TestWaitBoundsEachCheckByTheTimeout(t *testing.T) {
+	slow := func(ctx context.Context) (bool, error) {
+		<-ctx.Done()
+		return true, ctx.Err()
+	}
+	start := time.Now()
+	met, _, err := Wait(context.Background(), 50*time.Millisecond, slow)
+	if met || err != nil || time.Since(start) > 2*time.Second {
+		t.Errorf("met=%v err=%v after %v: a slow check must end as a timeout", met, err, time.Since(start))
+	}
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, _, err := Wait(cancelled, time.Minute, slow); err == nil {
+		t.Error("the caller's own cancellation is still an error")
+	}
+}
+
+func TestClickIndexIsBounded(t *testing.T) {
+	_, err := Search{Query: Query{Text: "x"}}.Click(context.Background(), math.MaxInt, ClickOpts{})
+	if err == nil {
+		t.Error("an index past the walk limit must be refused before searching")
+	}
+}
+
+func TestNoWindowErrorIsRecognised(t *testing.T) {
+	if !isNoWindow(errors.New(noWindowPrefix+` "Save As"; open windows: "Notepad"`)) || isNoWindow(errors.New("boom")) || isNoWindow(nil) {
+		t.Error("isNoWindow")
+	}
+}
+
+func TestFastCheckUsesTheSystemTasklist(t *testing.T) {
+	if !strings.Contains(fastCheck, `System32\tasklist.exe`) {
+		t.Errorf("fastCheck runs a bare tasklist: %s", fastCheck)
+	}
+}
+
+func TestWaitMetNeedsACompleteWalkToConfirmGone(t *testing.T) {
+	tests := []struct {
+		found Found
+		gone  bool
+		want  bool
+	}{
+		{Found{Count: 1}, false, true},
+		{Found{}, false, false},
+		{Found{}, true, true},
+		{Found{Count: 1}, true, false},
+		{Found{Truncated: true}, true, false},
+		{Found{Count: 1, Truncated: true}, false, true},
+	}
+	for _, tc := range tests {
+		if got := waitMet(tc.found, tc.gone); got != tc.want {
+			t.Errorf("waitMet(%+v, gone=%v) = %v", tc.found, tc.gone, got)
+		}
 	}
 }

@@ -26,13 +26,17 @@ const (
 
 type scopeInput struct {
 	Window string `json:"window,omitempty" jsonschema:"only the top-level window whose title contains this (case-insensitive)"`
-	Depth  int    `json:"depth,omitempty" jsonschema:"levels to walk below the start (default 8 for a tree, 40 for a search)"`
+	Depth  *int   `json:"depth,omitempty" jsonschema:"levels to walk below the start (default 8 for a tree, 40 for a search)"`
 	Max    int    `json:"max,omitempty" jsonschema:"most elements to walk (default 400 for a tree, 5000 for a search)"`
 	All    bool   `json:"all,omitempty" jsonschema:"keep offscreen elements, skipped by default"`
 }
 
 func (in scopeInput) scope(depth, max int) desktop.Scope {
-	return desktop.Scope{Window: in.Window, Depth: orInt(in.Depth, depth), Max: orInt(in.Max, max), All: in.All}
+	walkDepth := depth
+	if in.Depth != nil {
+		walkDepth = *in.Depth // 0 is a real depth: the start element only
+	}
+	return desktop.Scope{Window: in.Window, Depth: walkDepth, Max: orInt(in.Max, max), All: in.All}
 }
 
 func orInt(value, fallback int) int {

@@ -61,7 +61,10 @@ public static class BoxUi {
 	[DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
 
 	static readonly Dictionary<long, List<AutomationElement>> snapshots = new Dictionary<long, List<AutomationElement>>();
-	static long lastSnapshot = 0;
+	// Snapshot numbers start at the time (ms since 1970), so a restarted
+	// agent never reuses one: an old ref fails as stale instead of
+	// acting on another element.
+	static long lastSnapshot = (DateTime.UtcNow.Ticks - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).Ticks) / TimeSpan.TicksPerMillisecond;
 	const int keepSnapshots = 8;
 
 	// Per-monitor aware, so bounds are physical pixels. If the call fails
@@ -96,16 +99,28 @@ public static class BoxUi {
 
 	// RunLimited runs work on its own MTA thread: a hung app can block a UI
 	// Automation call, and the agent must keep answering.
+	// Abandoned is set once RunLimited has given up on its work, so a worker
+	// that finally gets an answer from a hung app does not then act on it.
+	class Abandoned { public volatile bool Set; }
+
 	static string RunLimited(Func<string> work, int limitMs) {
+		return RunLimited(abandoned => work(), limitMs);
+	}
+
+	static string RunLimited(Func<Abandoned, string> work, int limitMs) {
 		string result = null;
 		Exception failure = null;
+		var abandoned = new Abandoned();
 		var thread = new Thread(() => {
-			try { result = work(); } catch (Exception e) { failure = e; }
+			try { result = work(abandoned); } catch (Exception e) { failure = e; }
 		});
 		thread.IsBackground = true;
 		thread.SetApartmentState(ApartmentState.MTA);
 		thread.Start();
-		if (!thread.Join(limitMs)) throw new TimeoutException("UI Automation did not answer in " + (limitMs / 1000) + "s (an app may be hung)");
+		if (!thread.Join(limitMs)) {
+			abandoned.Set = true;
+			throw new TimeoutException("UI Automation did not answer in " + (limitMs / 1000) + "s (an app may be hung)");
+		}
 		if (failure != null) throw failure;
 		return result;
 	}
@@ -118,7 +133,9 @@ public static class BoxUi {
 		if (!string.IsNullOrEmpty(window)) return FindWindow(window, request);
 		if (scope == "desktop") return AutomationElement.RootElement.GetUpdatedCache(request);
 		var handle = GetForegroundWindow();
-		if (handle == IntPtr.Zero) return AutomationElement.RootElement.GetUpdatedCache(request);
+		// Never widen a foreground request to the whole desktop: a click
+		// meant for the active window must not reach a background one.
+		if (handle == IntPtr.Zero) throw new InvalidOperationException("there is no foreground window right now; name a window or walk the desktop");
 		return AutomationElement.FromHandle(handle).GetUpdatedCache(request);
 	}
 
@@ -274,10 +291,10 @@ public static class BoxUi {
 			}
 		}
 		var element = elements[index];
-		return RunLimited(() => ActOn(element, action, waitMs), waitMs + 10000);
+		return RunLimited(abandoned => ActOn(element, action, waitMs, abandoned), waitMs + 10000);
 	}
 
-	static string ActOn(AutomationElement element, string action, int waitMs) {
+	static string ActOn(AutomationElement element, string action, int waitMs, Abandoned abandoned) {
 		if (action == "focus") {
 			element.SetFocus();
 			return "{\"method\":\"focus\",\"screen\":" + Screen() + "}";
@@ -286,6 +303,7 @@ public static class BoxUi {
 		string name;
 		var run = PatternAction(element, out name);
 		if (run == null) return PointOf(element);
+		if (abandoned.Set) throw new TimeoutException("the app answered too late; the action was not sent");
 		return Perform(name, run, waitMs);
 	}
 
@@ -324,12 +342,28 @@ public static class BoxUi {
 		return "{\"method\":" + Quote(name) + ",\"returned\":" + (returned ? "true" : "false") + ",\"screen\":" + Screen() + "}";
 	}
 
+	// HitsElement: the deepest element at point is the element or inside it.
+	static bool HitsElement(AutomationElement element, Point point) {
+		try {
+			var walker = TreeWalker.ControlViewWalker;
+			for (var hit = AutomationElement.FromPoint(point); hit != null; hit = walker.GetParent(hit)) {
+				if (Automation.Compare(hit, element)) return true;
+			}
+		} catch (Exception) { }
+		return false;
+	}
+
 	static string PointOf(AutomationElement element) {
 		Point point;
 		if (!element.TryGetClickablePoint(out point)) {
+			// No clickable point: use the middle of the part on screen, and
+			// only if that spot really belongs to the element, so a click
+			// never lands on a window covering it.
 			var r = element.Current.BoundingRectangle;
-			if (r.IsEmpty) throw new InvalidOperationException("the element has no position on screen");
-			point = new Point(r.X + r.Width / 2, r.Y + r.Height / 2);
+			var visible = r.IsEmpty ? r : Rect.Intersect(r, new Rect(0, 0, GetSystemMetrics(0), GetSystemMetrics(1)));
+			if (visible.IsEmpty) throw new InvalidOperationException("the element has no position on screen");
+			point = new Point(visible.X + visible.Width / 2, visible.Y + visible.Height / 2);
+			if (!HitsElement(element, point)) throw new InvalidOperationException("the element is covered by another window; bring its window forward first");
 		}
 		return "{\"method\":\"point\",\"point\":[" + Num(point.X) + "," + Num(point.Y) + "],\"screen\":" + Screen() + "}";
 	}

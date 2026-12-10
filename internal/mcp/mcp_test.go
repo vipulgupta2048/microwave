@@ -115,3 +115,13 @@ func TestScrollAmountValidatesWhatWasSupplied(t *testing.T) {
 		t.Error("direction left must be rejected")
 	}
 }
+
+func TestScopeKeepsAnExplicitZeroDepth(t *testing.T) {
+	zero := 0
+	if got := (scopeInput{Depth: &zero}).scope(8, 400).Depth; got != 0 {
+		t.Errorf("depth 0 became %d", got)
+	}
+	if got := (scopeInput{}).scope(8, 400).Depth; got != 8 {
+		t.Errorf("omitted depth = %d, want the default 8", got)
+	}
+}

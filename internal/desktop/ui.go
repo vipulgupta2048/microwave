@@ -176,6 +176,9 @@ func parseTree(raw []byte, width, height int) (*Tree, error) {
 		e.Ref = fmt.Sprintf("%d.%d", wire.Snapshot, i)
 		tree.elements = append(tree.elements, e)
 		if n.Parent < 0 || n.Parent >= i {
+			// A root, or a parent that is not an earlier node: never keep
+			// the bad index, path would follow it round in circles.
+			e.parent = -1
 			tree.Root = cmpOr(tree.Root, e)
 			continue
 		}
@@ -266,8 +269,7 @@ func (q Query) Matches(e *Element) bool {
 // screen; ties keep tree order.
 func (q Query) rank(e *Element) int {
 	score := 0
-	want := cmpString(q.Text, q.Name)
-	if want != "" && !strings.EqualFold(e.Name, want) && !strings.EqualFold(e.AutomationID, want) {
+	if !q.exactSelected(e) {
 		score += 4
 	}
 	if !e.Enabled {
@@ -277,6 +279,21 @@ func (q Query) rank(e *Element) int {
 		score++
 	}
 	return score
+}
+
+// exactSelected is true when the field the caller selected equals the
+// wanted text exactly: the name for --name, the id for --id, either for the
+// positional text.
+func (q Query) exactSelected(e *Element) bool {
+	switch {
+	case q.Name != "":
+		return strings.EqualFold(e.Name, q.Name)
+	case q.ID != "":
+		return strings.EqualFold(e.AutomationID, q.ID)
+	case q.Text != "":
+		return strings.EqualFold(e.Name, q.Text) || strings.EqualFold(e.AutomationID, q.Text)
+	}
+	return true
 }
 
 func cmpString(first, second string) string {

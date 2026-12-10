@@ -39,7 +39,7 @@ func agentHash() string {
 
 // fastCheck reads agent.ver and the running PowerShell pids in one cmd call
 // (~0.2 s, against ~1.7 s for a PowerShell start).
-var fastCheck = fmt.Sprintf(`type %s\agent.ver 2>nul & tasklist /nh /fo csv /fi "imagename eq powershell.exe"`, agentDir)
+var fastCheck = fmt.Sprintf(`type %s\agent.ver 2>nul & %%SystemRoot%%\System32\tasklist.exe /nh /fo csv /fi "imagename eq powershell.exe"`, agentDir)
 
 // agentCurrent reports whether fastCheck's output shows the agent with hash
 // want running: agent.ver is "<hash> <pid>" and that pid is a live
@@ -130,6 +130,12 @@ type agentReply struct {
 // <id>.req so the agent never reads half a file; the reply is polled with
 // cmd's type, each poll one cheap SSH call.
 func call(ctx context.Context, request any, limit time.Duration) (json.RawMessage, error) {
+	return callWith(ctx, request, limit, false)
+}
+
+// callWith is call; private forces the request through stdin (never a
+// command line, where a process list or audit log would show it).
+func callWith(ctx context.Context, request any, limit time.Duration, private bool) (json.RawMessage, error) {
 	data, err := json.Marshal(request)
 	if err != nil {
 		return nil, fmt.Errorf("encode request: %w", err)
@@ -138,11 +144,12 @@ func call(ctx context.Context, request any, limit time.Duration) (json.RawMessag
 	if err != nil {
 		return nil, err
 	}
-	if err := sendRequest(ctx, id, base64.StdEncoding.EncodeToString(data)); err != nil {
+	if err := sendRequest(ctx, id, base64.StdEncoding.EncodeToString(data), private); err != nil {
 		return nil, err
 	}
 	raw, err := waitReply(ctx, id, limit)
 	if err != nil {
+		withdraw(id)
 		return nil, err
 	}
 	return parseReply(raw)
@@ -156,10 +163,21 @@ func requestID() (string, error) {
 	return fmt.Sprintf("ui-%d-%x", time.Now().UnixMilli(), raw), nil
 }
 
-func sendRequest(ctx context.Context, id, encoded string) error {
+// withdraw takes back a request the caller has given up on, so a click or
+// clipboard write still queued behind a slow walk does not run after the
+// caller has been told it failed (and released its lease). A request the
+// agent already started cannot be taken back. Best effort, on its own
+// context because the caller's is probably spent.
+func withdraw(id string) {
+	ctx, cancel := context.WithTimeout(context.Background(), config.Scaled(10*time.Second))
+	defer cancel()
+	sshx.Run(ctx, fmt.Sprintf(`del /q %[1]s\%[2]s.req %[1]s\%[2]s.tmp 2>nul`, agentDir, id), sshx.Opts{})
+}
+
+func sendRequest(ctx context.Context, id, encoded string, private bool) error {
 	tmp := agentDir + `\` + id + ".tmp"
 	rename := fmt.Sprintf(`move /y %s %s\%s.req >nul`, tmp, agentDir, id)
-	if len(encoded) > maxEchoRequest {
+	if private || len(encoded) > maxEchoRequest {
 		if err := sshx.UploadText(ctx, tmp, []byte(encoded)); err != nil {
 			return fmt.Errorf("upload request: %w", err)
 		}
@@ -223,6 +241,6 @@ func agentLimit(work time.Duration) time.Duration {
 
 // ClipboardSet puts text on the guest desktop's clipboard.
 func ClipboardSet(ctx context.Context, text string) error {
-	_, err := call(ctx, map[string]string{"op": "clipboard-set", "text": text}, agentLimit(0))
+	_, err := callWith(ctx, map[string]string{"op": "clipboard-set", "text": text}, agentLimit(0), true)
 	return err
 }

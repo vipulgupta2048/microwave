@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/vipulgupta2048/microwave/internal/config"
@@ -208,7 +209,14 @@ const pollGap = 300 * time.Millisecond
 func Wait(ctx context.Context, timeout time.Duration, check func(ctx context.Context) (bool, error)) (bool, time.Duration, error) {
 	start := time.Now()
 	for {
-		done, err := check(ctx)
+		left := max(timeout-time.Since(start), time.Millisecond)
+		inner, cancel := context.WithTimeout(ctx, left)
+		done, err := check(inner)
+		expired := inner.Err() != nil && ctx.Err() == nil
+		cancel()
+		if expired {
+			return false, time.Since(start), nil
+		}
 		if err != nil || done {
 			return done, time.Since(start), err
 		}
@@ -235,6 +243,9 @@ func (s Search) Check() error {
 	if s.Query.Empty() {
 		return errors.New("say what to look for: a name or automation id, or name, role, id")
 	}
+	if s.OCR && s.Scope.Window != "" {
+		return errors.New("OCR reads the whole screen and cannot be limited to a window: drop the window, or use a UI Automation search")
+	}
 	if s.OCR && (s.Query.Text == "" || s.Query.Role != "" || s.Query.Name != "" || s.Query.ID != "") {
 		return errors.New("OCR matches on-screen text only: give the text, without role, name or id")
 	}
@@ -249,6 +260,9 @@ type Found struct {
 	Matches any `json:"matches"`
 	// Source is "uia" or "ocr".
 	Source string `json:"source"`
+	// Truncated is true when the UI walk stopped early (node or time limit),
+	// so no match does not mean there is none.
+	Truncated bool `json:"truncated,omitempty"`
 }
 
 // Run searches once and keeps the best limit matches.
@@ -259,14 +273,14 @@ func (s Search) Run(ctx context.Context, limit int) (Found, error) {
 			return Found{}, err
 		}
 		hits := FindText(result, s.Query.Text, s.Query.Exact)
-		return Found{len(hits), append([]OCRMatch{}, hits[:min(limit, len(hits))]...), "ocr"}, nil
+		return Found{Count: len(hits), Matches: append([]OCRMatch{}, hits[:min(limit, len(hits))]...), Source: "ocr"}, nil
 	}
 	tree, err := Snapshot(ctx, s.Scope)
 	if err != nil {
 		return Found{}, err
 	}
 	hits := Find(tree, s.Query)
-	return Found{len(hits), append([]*Element{}, hits[:min(limit, len(hits))]...), "uia"}, nil
+	return Found{Count: len(hits), Matches: append([]*Element{}, hits[:min(limit, len(hits))]...), Source: "uia", Truncated: tree.Truncated}, nil
 }
 
 // Clicked is the outcome of Search.Click.
@@ -283,8 +297,8 @@ type Clicked struct {
 // Click searches and clicks match index (0 is the best). OCR matches are
 // clicked with the real mouse at the middle of the matched words.
 func (s Search) Click(ctx context.Context, index int, o ClickOpts) (Clicked, error) {
-	if index < 0 {
-		return Clicked{}, fmt.Errorf("index %d must be 0 or more", index)
+	if index < 0 || index >= MaxNodes {
+		return Clicked{}, fmt.Errorf("index %d must be 0-%d", index, MaxNodes-1)
 	}
 	found, err := s.Run(ctx, index+1)
 	if err != nil {
@@ -318,8 +332,12 @@ func (s Search) Wait(ctx context.Context, timeout time.Duration, gone bool) (Wai
 	var out Waited
 	met, spent, err := Wait(ctx, timeout, func(ctx context.Context) (bool, error) {
 		found, err := s.Run(ctx, findLimit)
+		if isNoWindow(err) {
+			// The named window is not there (yet, or any more): nothing matches.
+			found, err = Found{Matches: []*Element{}, Source: "uia"}, nil
+		}
 		out.Found = found
-		return (found.Count > 0) != gone, err
+		return waitMet(found, gone), err
 	})
 	out.Met, out.Gone, out.Ms = met, gone, spent.Milliseconds()
 	return out, err
@@ -327,3 +345,22 @@ func (s Search) Wait(ctx context.Context, timeout time.Duration, gone bool) (Wai
 
 // findLimit is how many matches a wait reports.
 const findLimit = 10
+
+// noWindowPrefix starts the agent's error when no top-level window has the
+// requested title.
+const noWindowPrefix = "no window titled like"
+
+// isNoWindow reports whether err is the agent saying the window is missing.
+func isNoWindow(err error) bool {
+	return err != nil && strings.HasPrefix(err.Error(), noWindowPrefix)
+}
+
+// waitMet says whether a search satisfies a wait. Something is gone only
+// when a complete walk found no match: one that stopped early (node or time
+// limit) may simply not have reached it.
+func waitMet(found Found, gone bool) bool {
+	if gone {
+		return found.Count == 0 && !found.Truncated
+	}
+	return found.Count > 0
+}
