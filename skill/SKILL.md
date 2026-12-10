@@ -76,3 +76,7 @@ problem, the message says how to fix it (for example run `microwave setup` once)
 `microwave mcp` serves the same operations over stdio: `windows_up`, `windows_down`, `windows_status`,
 `windows_exec`, `windows_copy_in`, `windows_copy_out`, `windows_screenshot` (PNG image),
 `windows_terminal_open`, `windows_type`, `windows_key`, `windows_click`, `windows_clipboard`.
+
+To connect another agent on this Mac, run `microwave agents` (what is connected) and
+`microwave agents add --dry-run`, then `microwave agents add [agent...]`. It adds the MCP server (named
+`microwave`) and this skill to each agent's own config, and `microwave agents remove` undoes it.

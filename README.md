@@ -100,19 +100,35 @@ hit (VM torn down if this command started it) · `130` interrupted.
 
 ## For agents
 
-**MCP.** Add to your agent's MCP config:
+**One command.** `microwave agents add` adds the MCP server to every coding
+agent it finds on this Mac, and installs the skill where the agent has a skills
+folder. `microwave agents` shows what it found and what is connected;
+`--dry-run` prints the exact change first; `microwave agents remove` undoes it.
+Existing config is kept, and a `.bak` copy is made before the first edit.
 
-```json
-{ "mcpServers": { "windows": { "command": "microwave", "args": ["mcp"] } } }
-```
+| Agent | MCP config | Skill folder |
+| --- | --- | --- |
+| Claude Code (`claude`) | `~/.claude.json` | `~/.claude/skills` |
+| Codex (`codex`) | `~/.codex/config.toml` | `~/.agents/skills` |
+| Cursor (`cursor`) | `~/.cursor/mcp.json` | `~/.cursor/skills` |
+| VS Code, Copilot (`vscode`) | `~/.copilot/mcp-config.json` | `~/.copilot/skills` |
+| Gemini CLI (`gemini`) | `~/.gemini/settings.json` | `~/.gemini/skills` |
+| Antigravity (`antigravity`) | `~/.gemini/config/mcp_config.json` | `~/.gemini/config/skills` |
+| Zed (`zed`) | `~/.config/zed/settings.json` | none: use AGENTS.md |
+| Kiro (`kiro`) | `~/.kiro/settings/mcp.json` | `~/.kiro/skills` |
+| Command Code (`commandcode`) | `~/.commandcode/mcp.json` | `~/.commandcode/skills` |
+| Devin CLI (`devin`) | `~/.config/devin/mcp_config.json` | none: use AGENTS.md |
+
+**MCP, by hand.** Any other agent: add a stdio server named `microwave` that
+runs `microwave mcp`, e.g. `{ "mcpServers": { "microwave": { "command": "/path/to/microwave", "args": ["mcp"] } } }`.
 
 Tools: `windows_up`, `windows_down`, `windows_status`, `windows_exec`,
 `windows_copy_in`, `windows_copy_out`, `windows_screenshot` (returns the
 image), `windows_terminal_open`, `windows_type`, `windows_key`,
 `windows_click`, `windows_clipboard`, `windows_terminal_close`.
 
-**Skill.** `microwave skill > ~/.claude/skills/microwave/SKILL.md` (or your agent's
-skills folder) teaches an agent when and how to use it.
+**Skill, by hand.** `microwave skill` prints SKILL.md. Save it as
+`microwave/SKILL.md` in your agent's skills folder, or paste it into AGENTS.md.
 
 **Many agents, one VM.** Agents share the VM through file leases in the
 cache dir. Text work (`exec`, `cp`) runs in parallel. Desktop work (`term`)
