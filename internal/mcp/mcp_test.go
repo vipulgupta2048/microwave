@@ -36,7 +36,8 @@ func TestServerListsEveryTool(t *testing.T) {
 	}
 	for _, name := range []string{"windows_up", "windows_down", "windows_status", "windows_exec", "windows_copy_in",
 		"windows_copy_out", "windows_screenshot", "windows_terminal_open", "windows_type", "windows_key",
-		"windows_click", "windows_move", "windows_scroll", "windows_drag", "windows_clipboard"} {
+		"windows_click", "windows_move", "windows_scroll", "windows_drag", "windows_clipboard", "windows_terminal_close",
+		"windows_ui_tree", "windows_ui_find", "windows_ui_click", "windows_ui_wait", "windows_ocr", "windows_clipboard_set"} {
 		if !got[name] {
 			t.Errorf("tool %s is not registered", name)
 		}

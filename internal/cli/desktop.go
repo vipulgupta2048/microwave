@@ -184,7 +184,7 @@ func (a *app) termCmd() *cobra.Command {
 		Use:   "term",
 		Short: "Drive a real terminal window on the Windows desktop (one agent at a time)",
 	}
-	cmd.AddCommand(a.termOpen(), a.termType(), a.termKey(), a.termMove(), a.termClick(), a.termScroll(), a.termDrag(), a.termShot(), a.termClipboard(), a.termClose())
+	cmd.AddCommand(a.termOpen(), a.termType(), a.termKey(), a.termMove(), a.termClick(), a.termScroll(), a.termDrag(), a.termShot(), a.termClipboard(), a.termClose(), a.termUI())
 	return cmd
 }
 
@@ -353,7 +353,8 @@ func (a *app) termShot() *cobra.Command {
 }
 
 func (a *app) termClipboard() *cobra.Command {
-	cmd := &cobra.Command{Use: "clipboard", Short: "Print the guest clipboard text", Args: cobra.NoArgs}
+	cmd := &cobra.Command{Use: "clipboard", Short: "Print the guest clipboard text (clipboard set: put text on it)", Args: cobra.NoArgs}
+	cmd.AddCommand(a.clipboardSet())
 	cmd.RunE = a.run(termDeadline, func(ctx context.Context, _ *cobra.Command, _ []string) error {
 		var text string
 		err := a.withDesktop(ctx, "term clipboard", func(ctx context.Context) error {

@@ -18,6 +18,7 @@ func NewServer() *sdk.Server {
 	registerLifecycle(server)
 	registerExec(server)
 	registerDesktop(server)
+	registerUI(server)
 	return server
 }
 
@@ -28,5 +29,6 @@ func Serve(ctx context.Context) error {
 
 const instructions = "Local Windows 11 ARM VM for running Windows-only work. Use windows_exec for " +
 	"commands (it starts the VM when needed), windows_copy_in / windows_copy_out for files under " +
-	"C:/box, windows_screenshot to see the screen. The VM is shared with other agents and stops " +
+	"C:/box, windows_screenshot to see the screen, windows_ui_tree / windows_ui_find / windows_ui_click to read " +
+	"and act on the UI by name (windows_ocr for text in apps without an accessibility tree). The VM is shared with other agents and stops " +
 	"when idle; call windows_down only when you started it and nobody else needs it."

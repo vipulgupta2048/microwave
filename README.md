@@ -88,6 +88,13 @@ microwave term click 400 300 --button right         # or middle; add --double fo
 microwave term move 400 300 && microwave term scroll 400 300 down --amount 5
 microwave term drag 100 200 300 400                 # left button, start to end
 microwave term clipboard                            # the desktop clipboard, as text
+microwave term clipboard set 'text'                 # put text on it (or pipe it on stdin)
+microwave term ui tree                              # the foreground window as elements (--desktop, --window)
+microwave term ui find Settings --role button       # find by name, role, automation id
+microwave term ui click Settings                    # invoke it by name (else a real click at its centre)
+microwave term ui wait 'Save as' --timeout 20s      # until it appears (--gone: disappears)
+microwave term ui ocr                               # text on screen with boxes (Windows OCR)
+microwave term ui click --ocr Yes                   # click on-screen text, e.g. a UAC prompt
 microwave term shot -o term.png
 microwave shell --shell gitbash                     # interactive
 microwave vnc                                       # watch it in Screen Sharing
@@ -114,7 +121,22 @@ Tools: `windows_up`, `windows_down`, `windows_status`, `windows_exec`,
 `windows_copy_in`, `windows_copy_out`, `windows_screenshot` (returns the
 image), `windows_terminal_open`, `windows_type`, `windows_key`,
 `windows_click`, `windows_move`, `windows_scroll`, `windows_drag`,
-`windows_clipboard`, `windows_terminal_close`.
+`windows_clipboard`, `windows_clipboard_set`, `windows_terminal_close`,
+`windows_ui_tree`, `windows_ui_find`, `windows_ui_click`, `windows_ui_wait`,
+`windows_ocr`.
+
+**Read the screen as elements, not pixels.** `term ui` (and the
+`windows_ui_*` tools) walk the UI Automation tree in the logged-in session:
+every element has a role, name, automation id, value, state, the actions a
+click can use and its box in screenshot pixels, so it can be clicked
+directly. `ui click` uses the element's own pattern (invoke, toggle, select,
+expand) when it has one, which works even when the element is covered, and
+the real mouse otherwise. A `ref` from `tree` or `find` clicks exactly that
+element without searching again. For apps with no accessibility tree, `--ocr`
+reads the screenshot itself (the QMP screendump) with Windows' own OCR and
+clicks the text with the real mouse. UAC prompts run on the secure desktop,
+which UI Automation in the user session cannot reach; OCR plus a QMP click
+does not depend on that session.
 
 **Skill.** `microwave skill > ~/.claude/skills/microwave/SKILL.md` (or your agent's
 skills folder) teaches an agent when and how to use it.

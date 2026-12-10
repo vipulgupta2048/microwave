@@ -181,6 +181,15 @@ func Drag(ctx context.Context, x1, y1, x2, y2 int) error
 func CheckPoint(x, y int) error // pure; screenshot pixel space
 func Screenshot(ctx context.Context, path string) error
 func Clipboard(ctx context.Context) (string, error)
+func ClipboardSet(ctx context.Context, text string) error
+// UI Automation and OCR, through the desktop agent (it runs in the logged-in
+// session; SSH sessions cannot see the desktop). Positions are screenshot pixels.
+func Snapshot(ctx context.Context, s Scope) (*Tree, error)        // Scope{Window, Desktop, Depth, Max, All}
+func Find(t *Tree, q Query) []*Element                            // pure; Query{Text, Name, Role, ID, Exact}
+func ClickElement(ctx context.Context, ref string, o ClickOpts) (ClickResult, error) // pattern, else QMP mouse
+func OCR(ctx context.Context) (OCRResult, error)                  // Windows.Media.Ocr on the QMP screendump
+func FindText(r OCRResult, query string, exact bool) []OCRMatch   // pure
+type Search struct{ Query Query; Scope Scope; OCR bool }          // Run, Click, Wait: shared by CLI and MCP
 func Close(ctx context.Context) error
 func KeyChord(name string) (string, error) // pure
 ```
@@ -218,10 +227,11 @@ stdio MCP server (`github.com/modelcontextprotocol/go-sdk`), tools that wrap
 the same functions the CLI uses: `windows_up`, `windows_down`,
 `windows_status`, `windows_exec`, `windows_copy_in`, `windows_copy_out`,
 `windows_screenshot` (returns the PNG as image content), `windows_terminal_open`,
-`windows_type`, `windows_key`, `windows_click`, `windows_move`, `windows_scroll`, `windows_drag`, `windows_clipboard`.
+`windows_type`, `windows_key`, `windows_click`, `windows_move`, `windows_scroll`, `windows_drag`, `windows_clipboard`,
+`windows_clipboard_set`, `windows_terminal_close`, `windows_ui_tree`, `windows_ui_find`, `windows_ui_click`, `windows_ui_wait`, `windows_ocr`.
 
 ### internal/cli + cmd/microwave
 Cobra. Commands: `setup`, `doctor`, `up`, `down`, `status`, `reset`,
-`exec`, `shell` (interactive), `cp`, `screenshot`, `vnc`, `term open|type|key|move|click|scroll|drag|shot|clipboard|close`,
+`exec`, `shell` (interactive), `cp`, `screenshot`, `vnc`, `term open|type|key|move|click|scroll|drag|shot|clipboard [set]|close|ui tree|find|click|wait|ocr`,
 `bench`, `mcp`, `skill`, `version`, hidden `__supervise`.
 Global flags: `--json`, `--quiet`, `--no-color`.
