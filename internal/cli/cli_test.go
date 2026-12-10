@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +17,7 @@ import (
 	"github.com/vipulgupta2048/microwave/internal/shell"
 	"github.com/vipulgupta2048/microwave/internal/ui"
 	"github.com/vipulgupta2048/microwave/internal/vm"
+	"github.com/vipulgupta2048/microwave/internal/winiso"
 )
 
 // fakeApp builds an app whose output goes to buffers, in plain-text mode.
@@ -305,5 +308,22 @@ func TestUpStepsCold(t *testing.T) {
 	}
 	if len(rows) != 3 || rows[1].Label != "boot" {
 		t.Errorf("rows = %+v", rows)
+	}
+}
+
+func TestAutoISOFailureIsAnErrorTheCallerFallsBackFrom(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "denied", http.StatusForbidden)
+	}))
+	defer server.Close()
+	client := winiso.NewClient()
+	client.HTTP = server.Client()
+	client.Tags = server.URL + "/tags"
+	a, _, stderr := fakeApp(true)
+	if _, err := a.autoISO(context.Background(), client); err == nil {
+		t.Fatal("want an error so setup falls back to --iso-url / --iso-file")
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("autoISO must not print on failure; the caller explains: %q", stderr.String())
 	}
 }

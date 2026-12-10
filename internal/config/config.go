@@ -208,8 +208,10 @@ type Download struct {
 	Note string
 }
 
-// WindowsISO: the download link is per-session (24 h) from Microsoft's
-// page, so the user brings the link or the file; the hash is pinned.
+// WindowsISO: the download link is per-session (24 h); setup fetches it from
+// Microsoft (internal/winiso) or the user brings the link or the file. The
+// hash is pinned, and the hash Microsoft publishes for a fresh build is
+// accepted too (image.ISOSource).
 var WindowsISO = Download{
 	Name:   "Win11_arm64_en-us.iso",
 	URL:    "https://www.microsoft.com/software-download/windows11arm64",

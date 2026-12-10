@@ -222,3 +222,19 @@ func TestStageFilePermissionsArePrivate(t *testing.T) {
 		}
 	}
 }
+
+func TestVerifyFileAcceptsExtraHashAndStillRefusesOthers(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "f")
+	if err := os.WriteFile(path, []byte("abc"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	const abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+	item := config.Download{Name: "f", SHA256: strings.Repeat("0", 64)}
+	if err := verifyFile(context.Background(), item, path, nil, item.SHA256, strings.ToUpper(abc)); err != nil {
+		t.Fatalf("extra hash refused: %v", err)
+	}
+	err := verifyFile(context.Background(), item, path, nil, item.SHA256)
+	if !errors.Is(err, ErrHashMismatch) {
+		t.Fatalf("want mismatch, got %v", err)
+	}
+}
