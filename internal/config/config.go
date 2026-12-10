@@ -82,7 +82,7 @@ type PathSet struct {
 	Secrets, SSHKey, KnownHosts                      string
 	PidFile, ReadyFile, ActivityFile, QMPSocket      string
 	SupervisorLog, SerialLog, VNCPassword            string
-	MutexFile, KeepMarker                            string
+	MutexFile, KeepMarker, ShareState                string
 }
 
 // Paths returns the path set for the current Home.
@@ -116,6 +116,7 @@ func Paths() PathSet {
 		SupervisorLog: filepath.Join(logs, "supervisor.log"),
 		SerialLog:     filepath.Join(run, "serial.log"),
 		VNCPassword:   filepath.Join(run, "vnc-password"),
+		ShareState:    filepath.Join(run, "share.json"),
 		MutexFile:     filepath.Join(home, "vm.lock"),
 		KeepMarker:    filepath.Join(home, "vm.keep"),
 	}

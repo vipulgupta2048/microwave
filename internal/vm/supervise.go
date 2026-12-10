@@ -17,6 +17,7 @@ import (
 	"github.com/vipulgupta2048/microwave/internal/lock"
 	"github.com/vipulgupta2048/microwave/internal/qemu"
 	"github.com/vipulgupta2048/microwave/internal/qmp"
+	"github.com/vipulgupta2048/microwave/internal/share"
 )
 
 const (
@@ -31,6 +32,8 @@ const (
 type supervisorPlan struct {
 	Args    []string `json:"args"`
 	Cleanup []string `json:"cleanup"`
+	// Shares are served over WebDAV for as long as the supervisor lives.
+	Shares []share.Spec `json:"shares,omitempty"`
 }
 
 // verdict is what the watchdog does on a tick.
@@ -133,6 +136,17 @@ func Supervise(planJSON string) int {
 	signals := make(chan os.Signal, 4)
 	signal.Notify(signals, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)
 	defer signal.Stop(signals)
+	// The share server lives and dies with the supervisor, so `down`, the
+	// idle stop and a QEMU exit all stop it too. It is up before QEMU, so
+	// share.json exists by the time `up` can reach the guest.
+	if len(plan.Shares) > 0 {
+		server, err := serveShares(plan.Shares)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "supervisor: %v\n", err)
+			return 2
+		}
+		defer server.Close()
+	}
 	cmd := exec.Command(qemu.Binary, plan.Args...)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if err := cmd.Start(); err != nil {
@@ -262,8 +276,34 @@ func (s *supervisor) finish(cleanup []string) {
 	for _, path := range cleanup {
 		_ = os.RemoveAll(path)
 	}
-	for _, path := range []string{p.PidFile, p.ReadyFile, p.QMPSocket, p.ActivityFile, p.VNCPassword, p.KeepMarker} {
+	for _, path := range []string{p.ShareState, p.PidFile, p.ReadyFile, p.QMPSocket, p.ActivityFile, p.VNCPassword, p.KeepMarker} {
 		_ = os.Remove(path)
 	}
 	logf("cleaned up")
+}
+
+// serveShares starts the WebDAV server and publishes its port and secret
+// paths in run/share.json (0600) for `up` and `status`.
+func serveShares(specs []share.Spec) (*share.Server, error) {
+	server, err := share.New(specs)
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(server.State())
+	if err != nil {
+		server.Close()
+		return nil, fmt.Errorf("encode share state: %w", err)
+	}
+	path := config.Paths().ShareState
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		server.Close()
+		return nil, fmt.Errorf("write %s: %w", path, err)
+	}
+	go func() {
+		if err := server.Serve(); err != nil {
+			logf("share server: %v", err)
+		}
+	}()
+	logf("sharing %d folder(s) on 127.0.0.1:%d", len(specs), server.State().Port)
+	return server, nil
 }

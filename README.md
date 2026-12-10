@@ -80,6 +80,7 @@ microwave exec --shell pwsh -- '$PSVersionTable'
 microwave exec --shell wsl --cwd C:/box/work -- 'ls -la'
 microwave cp ./app.zip win:C:/box/work/             # host -> guest
 microwave cp -r win:C:/box/work/out ./out           # guest -> host
+microwave up --share ./project                      # opt-in shared folder, appears as Z: in Windows
 microwave screenshot -o screen.png
 microwave term open --host wt --shell powershell -- 'Get-Date'   # real Windows Terminal
 microwave term type 'echo hi' && microwave term key enter
@@ -120,6 +121,41 @@ is one agent at a time, and the rest wait their turn. Admin work (`setup`,
 `bench`, `reset`) runs alone. `down` refuses while someone is mid-call
 (`--force` overrides).
 
+## Shared folders
+
+Off by default. Opt in at start with `--share <folder>[:<drive or folder>]`
+(`--share-ro` for a folder Windows can only read). Both repeat.
+
+```bash
+microwave up --share ./project                  # Z: in Windows (next free letter, Z down)
+microwave up --share ./src:Y: --share-ro ~/docs # Y: read-write, Z: read-only
+microwave up --share ./project:C:\work\project  # a folder in the guest that links to it
+```
+
+Files are live both ways: create one on the Mac and open it from `cmd`,
+PowerShell or WSL (`/mnt/z`); write one in Windows and it is on the Mac.
+Shares only exist for the VM that `up --share` started, `status` lists
+them, and `down` (or the idle stop) removes them. They apply to a fresh
+start: an already-running VM is left as it is. `--offline` cannot be
+combined with `--share`. The MCP `windows_up` tool takes the same thing as
+`share` and `shareReadOnly`.
+
+How: the VM is restored from a saved running state, so new virtual hardware
+(virtio-fs, virtio-9p) cannot be added at `up`, and Windows has no inbox
+driver for them anyway. Instead the detached supervisor serves the folder
+over WebDAV on `127.0.0.1` behind a random per-run path, and `up` maps it
+in the guest with `net use` through Windows' own WebDAV client. Nothing is
+added to the image and the restore is untouched. Limits: Windows'
+WebDAV client caches directory listings for a short while, so a file made
+on the Mac can take a moment to show up in an already-open folder; it is
+slower than a local disk, and symlinks are not followed outside the shared
+folder. The shared folder is not a place for secrets you would not hand to
+the guest: the guest can read and (unless read-only) change everything in it.
+
+**Drag and drop.** Not supported: microwave has no desktop window of its
+own, the guest is shown through Screen Sharing (VNC), which carries no file
+drag. Put the files in a shared folder, or use `microwave cp`.
+
 ## How it's fast
 
 1. **Restore, don't boot.** `setup` cold-boots Windows once, waits until it
@@ -150,8 +186,14 @@ is one agent at a time, and the rest wait their turn. Admin work (`setup`,
   guest host key in its own known_hosts.
 - **VNC:** off by default. With `--vnc` it listens on 127.0.0.1 only, with a
   random password set over QMP (never in argv), stored 0600.
-- **No host credentials in the guest,** no shared folders, no clipboard
-  bridge. Nothing from the guest is executed on the host.
+- **No host credentials in the guest,** no clipboard bridge. Nothing from
+  the guest is executed on the host.
+- **Shared folders:** off unless you pass `--share` / `--share-ro`. Then
+  one folder per flag, served on 127.0.0.1 only (the guest reaches it
+  through user-mode networking), behind a random path per run, and nothing
+  outside the folder is reachable (symlinks and `..` cannot escape).
+  `--share-ro` refuses every write at the server. The server dies with the
+  VM; nothing is left running or mapped after `down`.
 - **Downloads:** official publishers only (Microsoft, GitHub releases of
   Git for Windows/PowerShell/WSL, Canonical, Fedora virtio-win), each with
   a pinned sha256 checked before use. See `internal/config/config.go`.
