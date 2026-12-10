@@ -104,7 +104,10 @@ hit (VM torn down if this command started it) · `130` interrupted.
 agent it finds on this Mac, and installs the skill where the agent has a skills
 folder. `microwave agents` shows what it found and what is connected;
 `--dry-run` prints the exact change first; `microwave agents remove` undoes it.
-Existing config is kept, and a `.bak` copy is made before the first edit.
+Existing config is kept, and a `.bak` copy is made before the first edit. A file
+that changes while microwave edits it is left alone (run the command again), so
+quit an agent that rewrites its own config while running, such as Claude Code,
+before `agents add`.
 
 | Agent | MCP config | Skill folder |
 | --- | --- | --- |
@@ -114,10 +117,10 @@ Existing config is kept, and a `.bak` copy is made before the first edit.
 | VS Code, Copilot (`vscode`) | `~/.copilot/mcp-config.json` | `~/.copilot/skills` |
 | Gemini CLI (`gemini`) | `~/.gemini/settings.json` | `~/.gemini/skills` |
 | Antigravity (`antigravity`) | `~/.gemini/config/mcp_config.json` | `~/.gemini/config/skills` |
-| Zed (`zed`) | `~/.config/zed/settings.json` | none: use AGENTS.md |
+| Zed (`zed`) | `~/.config/zed/settings.json` | `~/.agents/skills` |
 | Kiro (`kiro`) | `~/.kiro/settings/mcp.json` | `~/.kiro/skills` |
 | Command Code (`commandcode`) | `~/.commandcode/mcp.json` | `~/.commandcode/skills` |
-| Devin CLI (`devin`) | `~/.config/devin/mcp_config.json` | none: use AGENTS.md |
+| Devin CLI (`devin`) | `~/.config/devin/mcp_config.json` | `~/.config/devin/skills` |
 
 **MCP, by hand.** Any other agent: add a stdio server named `microwave` that
 runs `microwave mcp`, e.g. `{ "mcpServers": { "microwave": { "command": "/path/to/microwave", "args": ["mcp"] } } }`.

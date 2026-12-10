@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"sort"
 	"strings"
 )
 
@@ -98,10 +99,10 @@ func (p *jparser) value(depth int) (*jnode, error) {
 		p.i++
 	}
 	if start == p.i {
-		return nil, p.errf("unexpected %q", p.s[p.i])
+		return nil, p.errf("unexpected character")
 	}
 	if !json.Valid([]byte(p.s[start:p.i])) {
-		return nil, p.errf("unexpected %q", p.s[start:p.i])
+		return nil, p.errf("not a valid JSON value")
 	}
 	return &jnode{kind: 'v', start: start, end: p.i}, nil
 }
@@ -144,7 +145,7 @@ func (p *jparser) object(depth int) (*jnode, error) {
 			return n, nil
 		}
 		if p.s[p.i] != '"' {
-			return nil, p.errf("expected a quoted key, found %q", p.s[p.i])
+			return nil, p.errf("expected a quoted key")
 		}
 		m := jmember{start: p.i}
 		key, err := p.str()
@@ -156,7 +157,7 @@ func (p *jparser) object(depth int) (*jnode, error) {
 			return nil, err
 		}
 		if p.i >= len(p.s) || p.s[p.i] != ':' {
-			return nil, p.errf("expected ':' after %q", key)
+			return nil, p.errf("expected ':' after a key")
 		}
 		p.i++
 		if m.val, err = p.value(depth + 1); err != nil {
@@ -257,17 +258,37 @@ func renderJSON(pairs []pair, indent, unit string, compact bool) string {
 	return "{\n" + indent + unit + strings.Join(parts, ",\n"+indent+unit) + "\n" + indent + "}"
 }
 
-// pairsMatch reports whether raw (the existing entry text) holds every
-// desired key with the desired value. Extra keys the user added are fine.
+// conflictKeys switch a server to a remote transport. An entry that has one
+// next to our command is not the local server we want.
+var conflictKeys = []string{"url", "httpUrl", "serverUrl"}
+
+// pairsMatch reports whether raw (the existing entry text, comments and
+// trailing commas allowed) holds every desired key with the desired value
+// and no remote-transport key. Other keys the user added are fine.
 func pairsMatch(raw string, want []pair) bool {
-	var have map[string]any
-	if json.Unmarshal([]byte(raw), &have) != nil {
+	node, err := parseJSONC(raw)
+	if err != nil || node.kind != 'o' {
+		return false
+	}
+	for _, k := range conflictKeys {
+		if _, m := node.find(k); m != nil {
+			return false
+		}
+	}
+	if switchedOff(raw, node) {
 		return false
 	}
 	for _, kv := range want {
-		var wantV any
+		_, m := node.find(kv.k)
+		if m == nil {
+			return false
+		}
+		var have, wantV any
+		if json.Unmarshal([]byte(raw[m.val.start:m.val.end]), &have) != nil {
+			return false
+		}
 		_ = json.Unmarshal([]byte(jsonScalar(kv.v)), &wantV)
-		if !reflect.DeepEqual(have[kv.k], wantV) {
+		if !reflect.DeepEqual(have, wantV) {
 			return false
 		}
 	}
@@ -321,17 +342,139 @@ func upsertJSONC(src, container, name string, entry []pair) (string, bool, error
 	if cm.val.kind != 'o' {
 		return "", false, fmt.Errorf("%q is not an object, so there is nowhere to add the server", container)
 	}
+	if err := uniqueKey(cm.val, name); err != nil {
+		return "", false, err
+	}
 	_, em := cm.val.find(name)
 	if em != nil {
-		if pairsMatch(src[em.val.start:em.val.end], entry) {
+		raw := src[em.val.start:em.val.end]
+		if pairsMatch(raw, entry) {
 			return src, false, nil
 		}
 		indent := lineIndent(src, em.start)
+		if out, ok := patchEntry(src, container, name, entry, unit); ok {
+			return out, true, nil
+		}
 		return src[:em.val.start] + renderJSON(entry, indent, unit, false) + src[em.val.end:], true, nil
 	}
 	indent := lineIndent(src, cm.start)
 	text := jsonScalar(name) + ": " + renderJSON(entry, indent+unit, unit, false)
 	return insertMember(src, cm.val, text, indent, unit), true, nil
+}
+
+// uniqueKey refuses an object that holds the key twice: parsers disagree
+// on which copy wins, so we could not tell what the agent will launch.
+func uniqueKey(obj *jnode, key string) error {
+	n := 0
+	for _, m := range obj.members {
+		if m.key == key {
+			n++
+		}
+	}
+	if n > 1 {
+		return fmt.Errorf("%q appears %d times in the same object", key, n)
+	}
+	return nil
+}
+
+// locate finds container[name] in src.
+func locate(src, container, name string) (*jnode, *jmember, error) {
+	root, err := parseJSONC(src)
+	if err != nil {
+		return nil, nil, err
+	}
+	_, cm := root.find(container)
+	if cm == nil || cm.val.kind != 'o' {
+		return nil, nil, fmt.Errorf("%q is not an object", container)
+	}
+	_, em := cm.val.find(name)
+	if em == nil {
+		return nil, nil, fmt.Errorf("%q is missing", name)
+	}
+	return cm.val, em, nil
+}
+
+// switchedOff reports "disabled": true or "enabled": false in an entry.
+func switchedOff(raw string, node *jnode) bool {
+	for key, off := range map[string]string{"disabled": "true", "enabled": "false"} {
+		if _, m := node.find(key); m != nil && raw[m.val.start:m.val.end] == off {
+			return true
+		}
+	}
+	return false
+}
+
+type edit struct {
+	at, end int
+	text    string
+}
+
+func hasEdit(edits []edit, at int) bool {
+	for _, e := range edits {
+		if e.at == at {
+			return true
+		}
+	}
+	return false
+}
+
+// patchEntry updates container[name] key by key, so the user's other
+// settings in it (env, tool allowlists, comments) survive. It reports false
+// when the entry cannot be patched safely (not an object, a duplicated key,
+// or a remote-transport key), and the caller replaces it whole.
+func patchEntry(src, container, name string, entry []pair, unit string) (string, bool) {
+	_, em, err := locate(src, container, name)
+	if err != nil || em.val.kind != 'o' {
+		return "", false
+	}
+	obj := em.val
+	for _, k := range conflictKeys {
+		if _, m := obj.find(k); m != nil {
+			return "", false
+		}
+	}
+	var edits []edit
+	var missing []pair
+	for _, kv := range entry {
+		if uniqueKey(obj, kv.k) != nil {
+			return "", false
+		}
+		_, m := obj.find(kv.k)
+		if m == nil {
+			missing = append(missing, kv)
+			continue
+		}
+		var have, want any
+		if json.Unmarshal([]byte(src[m.val.start:m.val.end]), &have) == nil {
+			_ = json.Unmarshal([]byte(jsonScalar(kv.v)), &want)
+			if reflect.DeepEqual(have, want) {
+				continue
+			}
+		}
+		edits = append(edits, edit{m.val.start, m.val.end, jsonScalar(kv.v)})
+	}
+	// A server the user switched off is not connected: switch it back on.
+	for key, on := range map[string]string{"disabled": "false", "enabled": "true"} {
+		if _, m := obj.find(key); m != nil && switchedOff(src, obj) {
+			if cur := src[m.val.start:m.val.end]; cur != on && !hasEdit(edits, m.val.start) {
+				edits = append(edits, edit{m.val.start, m.val.end, on})
+			}
+		}
+	}
+	sort.Slice(edits, func(i, j int) bool { return edits[i].at < edits[j].at })
+	// Last edit first, so earlier offsets stay valid.
+	out := src
+	for i := len(edits) - 1; i >= 0; i-- {
+		out = out[:edits[i].at] + edits[i].text + out[edits[i].end:]
+	}
+	for _, kv := range missing {
+		_, em2, err := locate(out, container, name)
+		if err != nil {
+			return "", false
+		}
+		out = insertMember(out, em2.val, jsonScalar(kv.k)+": "+jsonScalar(kv.v), lineIndent(out, em2.start), unit)
+	}
+	return out, true
 }
 
 func renderObject(name string, entry []pair, indent, unit string, compact bool) string {
@@ -368,6 +511,8 @@ func insertMember(src string, obj *jnode, text, parentIndent, unit string) strin
 }
 
 // removeJSONC deletes container[name]. It reports whether it was present.
+// Comments next to the member stay; only its own line, its comma and (when
+// it was last) the comma of the member before it go.
 func removeJSONC(src, container, name string) (string, bool, error) {
 	root, err := parseJSONC(src)
 	if err != nil {
@@ -380,25 +525,40 @@ func removeJSONC(src, container, name string) (string, bool, error) {
 	if cm.val.kind != 'o' {
 		return "", false, fmt.Errorf("%q is not an object", container)
 	}
+	if err := uniqueKey(cm.val, name); err != nil {
+		return "", false, err
+	}
 	idx, em := cm.val.find(name)
 	if em == nil {
 		return src, false, nil
 	}
-	members := cm.val.members
-	switch {
-	case idx+1 < len(members):
-		return src[:em.start] + src[members[idx+1].start:], true, nil
-	case idx > 0:
-		return src[:members[idx-1].end] + src[trailEnd(src, em.end):], true, nil
+	start, end := em.start, trailEnd(src, em.end)
+	hadComma := end != em.end
+	// When the member owns its line, take the whole line.
+	ls := strings.LastIndexByte(src[:start], '\n') + 1
+	if strings.TrimSpace(src[ls:start]) == "" {
+		le := end
+		for le < len(src) && (src[le] == ' ' || src[le] == '\t' || src[le] == '\r') {
+			le++
+		}
+		if le < len(src) && src[le] == '\n' {
+			start, end = ls, le+1
+		}
+	} else {
+		for end < len(src) && (src[end] == ' ' || src[end] == '\t') {
+			end++
+		}
 	}
-	rest := src[:em.start] + src[trailEnd(src, em.end):]
-	// The only member: collapse "{\n  \n}" to "{}".
-	open := cm.val.start + 1
-	closeAt := len(rest) - (len(src) - cm.val.end) - 1
-	if strings.TrimSpace(rest[open:closeAt]) == "" {
-		rest = rest[:open] + rest[closeAt:]
+	out := src[:start] + src[end:]
+	if !hadComma && idx > 0 {
+		// It was the last member: the member before it must lose its comma.
+		prev := cm.val.members[idx-1]
+		p := &jparser{s: src, i: prev.end}
+		if p.skip() == nil && p.i < len(src) && src[p.i] == ',' && p.i < start {
+			out = src[:p.i] + src[p.i+1:start] + src[end:]
+		}
 	}
-	return rest, true, nil
+	return out, true, nil
 }
 
 // trailEnd is the end of a member including a comma that follows it.
@@ -422,6 +582,9 @@ func jsonEntry(src, container, name string) (string, bool, error) {
 	}
 	if cm.val.kind != 'o' {
 		return "", false, fmt.Errorf("%q is not an object", container)
+	}
+	if err := uniqueKey(cm.val, name); err != nil {
+		return "", false, err
 	}
 	_, em := cm.val.find(name)
 	if em == nil {

@@ -52,6 +52,15 @@ func (e Env) dir(variable string, rel ...string) string {
 	return e.path(rel...)
 }
 
+// geminiDir is the .gemini folder: GEMINI_CLI_HOME holds it when set.
+func (e Env) geminiDir(rel ...string) string {
+	base := e.Home
+	if v := e.Getenv("GEMINI_CLI_HOME"); v != "" {
+		base = v
+	}
+	return filepath.Join(append([]string{base, ".gemini"}, rel...)...)
+}
+
 func exists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
@@ -94,8 +103,6 @@ func typed(command string) []pair {
 	return append([]pair{{"type", "stdio"}}, stdio(command)...)
 }
 
-const agentsMD = "no skills folder; add the output of `microwave skill` to AGENTS.md"
-
 // All is the registry, in display order.
 func All() []Agent {
 	return []Agent{
@@ -135,22 +142,25 @@ func All() []Agent {
 			ID: "vscode", Name: "VS Code (Copilot)",
 			// https://code.visualstudio.com/docs/agents/reference/mcp-configuration
 			//   ($COPILOT_HOME/mcp-config.json, else ~/.copilot/mcp-config.json)
-			// https://code.visualstudio.com/docs/agents/reference/agent-skills-reference (~/.copilot/skills)
+			// https://code.visualstudio.com/docs/agents/reference/agent-skills-reference (~/.copilot/skills;
+			//   the page does not say COPILOT_HOME moves it, so the skill path ignores it)
 			Docs:  "https://code.visualstudio.com/docs/agents/reference/mcp-configuration",
 			Marks: []string{".copilot"}, Apps: []string{"Visual Studio Code.app"}, Bins: []string{"code"},
 			format: jsonc, key: "mcpServers", entry: typed,
 			config: func(e Env) string { return filepath.Join(e.dir("COPILOT_HOME", ".copilot"), "mcp-config.json") },
-			skills: func(e Env) string { return filepath.Join(e.dir("COPILOT_HOME", ".copilot"), "skills") },
+			skills: func(e Env) string { return e.path(".copilot", "skills") },
 		},
 		{
 			ID: "gemini", Name: "Gemini CLI",
 			// https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md
 			// https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/skills.md
+			// https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/configuration.md
+			//   (GEMINI_CLI_HOME holds the .gemini folder when set)
 			Docs:  "https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md",
 			Marks: []string{".gemini/settings.json"}, Bins: []string{"gemini"},
 			format: jsonc, key: "mcpServers", entry: stdio,
-			config: func(e Env) string { return e.path(".gemini", "settings.json") },
-			skills: func(e Env) string { return e.path(".gemini", "skills") },
+			config: func(e Env) string { return e.geminiDir("settings.json") },
+			skills: func(e Env) string { return e.geminiDir("skills") },
 		},
 		{
 			ID: "antigravity", Name: "Antigravity",
@@ -171,7 +181,8 @@ func All() []Agent {
 			Marks: []string{".config/zed"}, Apps: []string{"Zed.app"}, Bins: []string{"zed"},
 			format: jsonc, key: "context_servers", entry: stdio,
 			config: func(e Env) string { return e.path(".config", "zed", "settings.json") },
-			hint:   agentsMD,
+			// https://zed.dev/docs/ai/skills (~/.agents/skills, shared with Codex)
+			skills: func(e Env) string { return e.path(".agents", "skills") },
 		},
 		{
 			ID: "kiro", Name: "Kiro",
@@ -189,7 +200,7 @@ func All() []Agent {
 			//   stdio shape confirmed by running `cmd mcp add --scope user` in a scratch HOME)
 			// https://commandcode.ai/docs/skills (~/.commandcode/skills)
 			Docs:  "https://commandcode.ai/docs/mcp/manage",
-			Marks: []string{".commandcode"}, Bins: []string{"commandcode"},
+			Marks: []string{".commandcode"}, Bins: []string{"commandcode", "cmd"},
 			format: jsonc, key: "mcpServers",
 			entry: func(command string) []pair {
 				return append([]pair{{"transport", "stdio"}, {"enabled", true}}, stdio(command)...)
@@ -200,14 +211,13 @@ func All() []Agent {
 		{
 			ID: "devin", Name: "Devin CLI",
 			// https://docs.devin.ai/cli/extensibility/mcp/configuration.md
-			//   (~/.config/devin/mcp_config.json, or $XDG_CONFIG_HOME/devin/)
+			//   (~/.config/devin/mcp_config.json; the page documents no XDG override)
 			Docs:  "https://docs.devin.ai/cli/extensibility/mcp/configuration.md",
 			Marks: []string{".config/devin"}, Bins: []string{"devin"},
 			format: jsonc, key: "mcpServers", entry: stdio,
-			config: func(e Env) string {
-				return filepath.Join(e.dir("XDG_CONFIG_HOME", ".config"), "devin", "mcp_config.json")
-			},
-			hint: agentsMD,
+			config: func(e Env) string { return e.path(".config", "devin", "mcp_config.json") },
+			// https://docs.devin.ai/cli/extensibility/skills.md (~/.config/devin/skills)
+			skills: func(e Env) string { return e.path(".config", "devin", "skills") },
 		},
 	}
 }
@@ -233,6 +243,9 @@ func IDs() []string {
 
 // Detected reports whether the agent is on this Mac.
 func (a Agent) Detected(e Env) bool {
+	if exists(a.config(e)) {
+		return true
+	}
 	for _, m := range a.Marks {
 		if exists(e.path(m)) {
 			return true
@@ -267,9 +280,14 @@ func (a Agent) SkillPath(e Env) string {
 // Hint is how to use the skill when the agent has no skills folder.
 func (a Agent) Hint() string { return a.hint }
 
+// brewBins are the stable launcher directories Homebrew links into.
+var brewBins = []string{"/opt/homebrew/bin", "/usr/local/bin", "/home/linuxbrew/.linuxbrew/bin"}
+
 // Executable is the absolute path agents should launch: the running binary
 // with symlinks resolved, except that a Homebrew Cellar path (which changes
-// on every upgrade) keeps the stable symlink the user invoked.
+// on every upgrade) keeps the stable symlink in Homebrew's own bin folder.
+// Any other symlink (a project-local link, say) is resolved, so what gets
+// written into user-wide configs is the real file.
 func Executable() (string, error) {
 	exe, err := os.Executable()
 	if err != nil {
@@ -283,8 +301,17 @@ func Executable() (string, error) {
 	if err != nil {
 		return exe, nil
 	}
-	if strings.Contains(resolved, "/Cellar/") && !strings.Contains(exe, "/Cellar/") {
-		return exe, nil
+	return stableExecutable(exe, resolved), nil
+}
+
+func stableExecutable(exe, resolved string) string {
+	if !strings.Contains(resolved, "/Cellar/") || strings.Contains(exe, "/Cellar/") {
+		return resolved
 	}
-	return resolved, nil
+	for _, dir := range brewBins {
+		if filepath.Dir(exe) == dir {
+			return exe
+		}
+	}
+	return resolved
 }

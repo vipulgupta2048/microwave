@@ -1,10 +1,14 @@
 package agents
 
 import (
+	"encoding/json"
 	"fmt"
+	"reflect"
 	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	gotoml "github.com/pelletier/go-toml/v2"
 )
 
 // TOML editing for Codex's config.toml. Same idea as jsonc.go: splice one
@@ -91,6 +95,9 @@ func tomlBlock(lines []string, table string) (start, end int, err error) {
 func tomlKeyLine(block []string, key string) int {
 	re := regexp.MustCompile(`^\s*` + key + `\s*=`)
 	for i, l := range block {
+		if i > 0 && tomlHeader.MatchString(l) {
+			break // keys below a sub-table header belong to that sub-table
+		}
 		if re.MatchString(l) {
 			return i
 		}
@@ -143,6 +150,11 @@ func upsertTOML(src, table string, entry []pair) (string, bool, error) {
 			changed = true
 		}
 	}
+	// A server the user switched off is not connected: switch it back on.
+	if at := tomlKeyLine(block, "enabled"); at >= 0 && strings.TrimSpace(strings.SplitN(block[at], "#", 2)[0]) == "enabled = false" {
+		block[at] = "enabled = true"
+		changed = true
+	}
 	if !changed {
 		return src, false, nil
 	}
@@ -169,24 +181,97 @@ func removeTOML(src, table string) (string, bool, error) {
 	return joinLines(out), true, nil
 }
 
-// tomlEntry returns the text of the table if present.
-func tomlEntry(src, table string) (string, bool, error) {
-	lines := splitLines(strings.ReplaceAll(src, "\r\n", "\n"))
-	start, end, err := tomlBlock(lines, table)
-	if err != nil || start < 0 {
-		return "", false, err
+// tomlDoc parses src with a real TOML parser. The line-based editing above
+// is only trusted after this parser agrees with it (see checkTOMLEdit).
+func tomlDoc(src string) (map[string]any, error) {
+	doc := map[string]any{}
+	if err := gotoml.Unmarshal([]byte(src), &doc); err != nil {
+		return nil, fmt.Errorf("invalid TOML: %s", firstLine(err.Error()))
 	}
-	return strings.Join(lines[start:end], "\n"), true, nil
+	return doc, nil
 }
 
-// tomlMatches reports whether the table text already holds the entry.
-func tomlMatches(text string, entry []pair) bool {
-	block := strings.Split(text, "\n")
-	for i, kv := range entry {
-		at := tomlKeyLine(block, kv.k)
-		if at < 0 || strings.TrimSpace(block[at]) != tomlLines(entry)[i] {
-			return false
+func firstLine(s string) string {
+	line, _, _ := strings.Cut(s, "\n")
+	return line
+}
+
+// tomlServer returns the parsed table at "parent.name".
+func tomlServer(doc map[string]any, table string) (map[string]any, bool) {
+	parent, name, _ := strings.Cut(table, ".")
+	servers, ok := doc[parent].(map[string]any)
+	if !ok {
+		return nil, false
+	}
+	entry, ok := servers[name].(map[string]any)
+	return entry, ok
+}
+
+// tomlEntry returns the server table as JSON (parsed, so inline tables,
+// quoted keys and multi-line values all read correctly), if present.
+func tomlEntry(src, table string) (string, bool, error) {
+	doc, err := tomlDoc(src)
+	if err != nil {
+		return "", false, err
+	}
+	entry, ok := tomlServer(doc, table)
+	if !ok {
+		return "", false, nil
+	}
+	raw, err := json.Marshal(entry)
+	return string(raw), true, err
+}
+
+// tomlMatches reports whether the server (as JSON) already launches the
+// entry and is not switched off.
+func tomlMatches(raw string, entry []pair) bool {
+	if !pairsMatch(raw, entry) {
+		return false
+	}
+	var have map[string]any
+	_ = json.Unmarshal([]byte(raw), &have)
+	return have["enabled"] != false
+}
+
+// checkTOMLEdit proves an edit changed only our server: the new text must
+// parse, and everything outside the server table must equal the old parse.
+// On any mismatch the edit is refused, so a layout the line editor does not
+// understand can never corrupt the file.
+func checkTOMLEdit(old, edited, table string, entry []pair, remove bool) error {
+	before, err := tomlDoc(old)
+	if err != nil {
+		return err
+	}
+	after, err := tomlDoc(edited)
+	if err != nil {
+		return fmt.Errorf("the edit would break the file (%w); edit it by hand", err)
+	}
+	parent, name, _ := strings.Cut(table, ".")
+	srv, found := tomlServer(after, table)
+	switch {
+	case remove && found:
+		return fmt.Errorf("%s is spelled in a way this editor cannot remove; edit it by hand", table)
+	case !remove && !(found && tomlMatches(mustJSON(srv), entry)):
+		return fmt.Errorf("%s is spelled in a way this editor cannot update; edit it by hand", table)
+	}
+	dropServer(before, parent, name)
+	dropServer(after, parent, name)
+	if !reflect.DeepEqual(before, after) {
+		return fmt.Errorf("the edit would change settings outside %s; edit it by hand", table)
+	}
+	return nil
+}
+
+func dropServer(doc map[string]any, parent, name string) {
+	if servers, ok := doc[parent].(map[string]any); ok {
+		delete(servers, name)
+		if len(servers) == 0 {
+			delete(doc, parent)
 		}
 	}
-	return true
+}
+
+func mustJSON(v any) string {
+	raw, _ := json.Marshal(v)
+	return string(raw)
 }

@@ -151,6 +151,9 @@ func (a *app) changeAgents(names []string, all, dry, remove bool) error {
 		return err
 	}
 	opts := agents.Options{Command: command, DryRun: dry}
+	if remove {
+		opts.KeepSkills = sharedSkills(env, command, targets)
+	}
 	var results []agents.Result
 	failed := 0
 	for _, ag := range targets {
@@ -171,6 +174,26 @@ func (a *app) changeAgents(names []string, all, dry, remove bool) error {
 		return &exitError{code: exitFailed, silent: true, err: fmt.Errorf("%d agent(s) failed", failed)}
 	}
 	return nil
+}
+
+// sharedSkills lists skill files that agents outside targets still use: a
+// folder like ~/.agents/skills is read by several agents at once.
+func sharedSkills(env agents.Env, command string, targets []agents.Agent) map[string]bool {
+	chosen := map[string]bool{}
+	for _, ag := range targets {
+		chosen[ag.ID] = true
+	}
+	keep := map[string]bool{}
+	for _, ag := range agents.All() {
+		path := ag.SkillPath(env)
+		if chosen[ag.ID] || path == "" {
+			continue
+		}
+		if ag.Inspect(env, command).MCP == agents.Connected {
+			keep[path] = true
+		}
+	}
+	return keep
 }
 
 func commandNameOf(remove bool) string {

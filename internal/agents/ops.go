@@ -50,6 +50,9 @@ type Result struct {
 type Options struct {
 	Command string // absolute path of the microwave binary (Add)
 	DryRun  bool
+	// KeepSkills lists skill files Remove must leave: another agent that
+	// stays connected reads the same file.
+	KeepSkills map[string]bool
 }
 
 // Status is the read-only view of one agent.
@@ -67,6 +70,9 @@ type Status struct {
 
 // read returns the file's text. A missing file is empty text, not an error.
 func read(path string) (string, error) {
+	if info, err := os.Stat(path); err == nil && !info.Mode().IsRegular() {
+		return "", fmt.Errorf("%s is not a regular file", path)
+	}
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
@@ -153,7 +159,7 @@ func (a Agent) Remove(e Env, o Options) Result {
 		r.Error = err.Error()
 		return r
 	}
-	if path := a.SkillPath(e); path != "" {
+	if path := a.SkillPath(e); path != "" && !o.KeepSkills[path] {
 		if r.Skill, err = removeSkill(path, o.DryRun); err != nil {
 			r.Error = err.Error()
 		}
@@ -189,6 +195,11 @@ func (a Agent) editMCP(e Env, o Options, remove bool) (*Change, error) {
 	if err != nil {
 		return unusable(err)
 	}
+	if changed {
+		if err := a.verify(src, out, o, remove); err != nil {
+			return unusable(err)
+		}
+	}
 	c := &Change{Path: path, Action: Unchanged}
 	switch {
 	case remove && !changed:
@@ -203,14 +214,65 @@ func (a Agent) editMCP(e Env, o Options, remove bool) (*Change, error) {
 	if !changed {
 		return c, nil
 	}
-	c.Diff = diff(src, out)
 	if o.DryRun {
+		c.Diff = a.preview(o.Command, remove)
 		return c, nil
 	}
-	return c, writeFile(path, out)
+	return c, writeFile(path, src, out, 0o600)
+}
+
+// preview shows only what microwave itself writes or removes. It never
+// echoes the rest of the file, which may hold other servers' credentials.
+func (a Agent) preview(command string, remove bool) []string {
+	if remove {
+		return []string{"- the " + ServerName + " entry"}
+	}
+	var body string
+	if a.format == toml {
+		body = "[" + a.key + "." + ServerName + "]\n" + strings.Join(tomlLines(a.entry(command)), "\n")
+	} else {
+		body = jsonScalar(ServerName) + ": " + renderJSON(a.entry(command), "", "  ", false)
+	}
+	var out []string
+	for _, l := range strings.Split(body, "\n") {
+		out = append(out, "+ "+l)
+	}
+	return out
+}
+
+// verify checks the edited text before anything is written: it must still
+// parse, and our entry must be exactly present or absent.
+func (a Agent) verify(src, out string, o Options, remove bool) error {
+	if a.format == toml {
+		return checkTOMLEdit(src, out, a.key+"."+ServerName, a.entry(o.Command), remove)
+	}
+	raw, present, err := jsonEntry(out, a.key, ServerName)
+	switch {
+	case err != nil:
+		return fmt.Errorf("the edit would break the file (%w)", err)
+	case remove && present:
+		return errors.New("the entry could not be removed cleanly")
+	case !remove && !(present && pairsMatch(raw, a.entry(o.Command))):
+		return errors.New("the entry could not be written cleanly")
+	}
+	return nil
+}
+
+// notLink refuses a skill file that is a symlink: the skill folder is not
+// ours, so we do not write through a link to somewhere else.
+func notLink(path string) error {
+	for _, p := range []string{path, filepath.Dir(path)} {
+		if info, err := os.Lstat(p); err == nil && info.Mode()&fs.ModeSymlink != 0 {
+			return fmt.Errorf("%s is a symlink; not touching it", p)
+		}
+	}
+	return nil
 }
 
 func writeSkill(path string, dry bool) (*Change, error) {
+	if err := notLink(path); err != nil {
+		return nil, err
+	}
 	old, err := read(path)
 	if err != nil {
 		return nil, err
@@ -226,10 +288,13 @@ func writeSkill(path string, dry bool) (*Change, error) {
 	if dry {
 		return c, nil
 	}
-	return c, writeFile(path, skill.Markdown)
+	return c, writeFile(path, old, skill.Markdown, 0o644)
 }
 
 func removeSkill(path string, dry bool) (*Change, error) {
+	if err := notLink(path); err != nil {
+		return nil, err
+	}
 	old, err := read(path)
 	if err != nil {
 		return nil, err
@@ -250,25 +315,25 @@ func removeSkill(path string, dry bool) (*Change, error) {
 	if err := os.Remove(path); err != nil {
 		return c, err
 	}
-	_ = os.Remove(filepath.Dir(path)) // only succeeds when empty
+	_ = os.Remove(filepath.Dir(path)) // only succeeds when empty; notLink ruled out a symlinked folder
 	return c, nil
 }
 
-// writeFile replaces path atomically. The first time it overwrites an
-// existing file it keeps a copy at path+".bak". Symlinked files (dotfile
-// managers) are written through the link.
-func writeFile(path, content string) error {
-	if real, err := filepath.EvalSymlinks(path); err == nil {
-		path = real
-	}
-	mode := fs.FileMode(0o644)
+// writeFile replaces path atomically. expected is the text the edit was
+// built from: if the file changed since (an agent saving its own config),
+// nothing is written. The first time it overwrites an existing file it keeps
+// a copy at path+".bak". Symlinked config files (dotfile managers) are
+// written through the link. New files get perm; existing files keep theirs.
+func writeFile(path, expected, content string, perm fs.FileMode) error {
+	path = resolveLink(path)
+	mode := perm
 	if info, err := os.Stat(path); err == nil {
 		mode = info.Mode().Perm()
 		if err := backup(path, mode); err != nil {
 			return err
 		}
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), dirPerm(perm)); err != nil {
 		return err
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".microwave-*")
@@ -287,42 +352,65 @@ func writeFile(path, content string) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
+	if now, err := read(path); err != nil || now != expected {
+		return fmt.Errorf("%s changed while microwave was editing it; nothing was written, run the command again", path)
+	}
 	return os.Rename(tmp.Name(), path)
 }
 
-func backup(path string, mode fs.FileMode) error {
-	bak := path + ".bak"
-	if exists(bak) {
-		return nil
+// resolveLink follows symlinks, including one whose target does not exist
+// yet (a dotfile manager's placeholder), so we write the target and leave
+// the link in place.
+func resolveLink(path string) string {
+	for i := 0; i < 16; i++ {
+		info, err := os.Lstat(path)
+		if err != nil || info.Mode()&fs.ModeSymlink == 0 {
+			break
+		}
+		next, err := os.Readlink(path)
+		if err != nil {
+			break
+		}
+		if !filepath.IsAbs(next) {
+			next = filepath.Join(filepath.Dir(path), next)
+		}
+		path = next
 	}
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		return real
+	}
+	return path
+}
+
+func dirPerm(perm fs.FileMode) fs.FileMode {
+	if perm&0o077 == 0 {
+		return 0o700
+	}
+	return 0o755
+}
+
+// backup keeps the original beside the config the first time we change it.
+// The copy is created exclusively (never through a planted symlink) and a
+// half-written copy is removed, so a retry cannot mistake it for a backup.
+func backup(path string, mode fs.FileMode) error {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(bak, data, mode)
-}
-
-// diff lists the lines that differ: the common head and tail are dropped, so
-// unrelated parts of a config (tokens included) never appear.
-func diff(old, new string) []string {
-	a, b := strings.Split(old, "\n"), strings.Split(new, "\n")
-	if old == "" {
-		a = nil
+	f, err := os.OpenFile(path+".bak", os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode&0o600|0o400)
+	if errors.Is(err, fs.ErrExist) {
+		return nil
 	}
-	head := 0
-	for head < len(a) && head < len(b) && a[head] == b[head] {
-		head++
+	if err != nil {
+		return err
 	}
-	tail := 0
-	for tail < len(a)-head && tail < len(b)-head && a[len(a)-1-tail] == b[len(b)-1-tail] {
-		tail++
+	_, werr := f.Write(data)
+	if cerr := f.Close(); werr == nil {
+		werr = cerr
 	}
-	var out []string
-	for _, l := range a[head : len(a)-tail] {
-		out = append(out, "- "+l)
+	if werr != nil {
+		os.Remove(path + ".bak")
+		return werr
 	}
-	for _, l := range b[head : len(b)-tail] {
-		out = append(out, "+ "+l)
-	}
-	return out
+	return nil
 }
