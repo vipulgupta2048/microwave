@@ -54,29 +54,6 @@ type LaunchOpts struct {
 	Cwd string
 }
 
-// ensureAgentScript starts the desktop agent (a logon task) if it is not
-// running; it is needed for windows and the clipboard. One call when it is
-// up. It stops the TASK first, not just the process: a half-dead task
-// instance otherwise makes Start-ScheduledTask a no-op (restart race).
-var ensureAgentScript = fmt.Sprintf(`
-$running = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*desktop-agent.ps1*' }).Count
-if (-not $running) {
-	Stop-ScheduledTask -TaskName '%[1]s' -ErrorAction SilentlyContinue
-	Start-ScheduledTask -TaskName '%[1]s'
-	Start-Sleep -Seconds 3
-	$running = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*desktop-agent.ps1*' }).Count
-	if (-not $running) { throw 'desktop agent did not start' }
-	'desktop agent restarted'
-}`, brand.DesktopTask)
-
-// EnsureAgent makes sure the desktop agent is running in the guest.
-func EnsureAgent(ctx context.Context) error {
-	if _, err := sshx.PowerShellOK(ctx, ensureAgentScript, sshx.Opts{}); err != nil {
-		return fmt.Errorf("ensure desktop agent: %w", err)
-	}
-	return nil
-}
-
 // batchFile is the .cmd that runs the terminal command. `@echo off` hides
 // the lines; % is doubled so batch passes it through.
 func batchFile(command string) string {
@@ -105,10 +82,13 @@ func Launch(ctx context.Context, o LaunchOpts) (pid int, err error) {
 	if err != nil {
 		return 0, err
 	}
-	// One call: the agent must be up, and the starting directory must exist
-	// (a fresh image has no C:\box\work; wt.exe then shows "Could not
-	// access starting directory" and conhost's Start-Process refuses).
-	prep := ensureAgentScript + "\nNew-Item -ItemType Directory -Force -Path " + psQuote(cwd) + " | Out-Null"
+	if err := EnsureAgent(ctx); err != nil {
+		return 0, err
+	}
+	// The starting directory must exist (a fresh image has no C:\box\work;
+	// wt.exe then shows "Could not access starting directory" and conhost's
+	// Start-Process refuses).
+	prep := "New-Item -ItemType Directory -Force -Path " + psQuote(cwd) + " | Out-Null"
 	if _, err := sshx.PowerShellOK(ctx, prep, sshx.Opts{}); err != nil {
 		return 0, fmt.Errorf("prepare desktop: %w", err)
 	}
