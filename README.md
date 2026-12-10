@@ -240,6 +240,10 @@ docs/              findings, pitch, architecture
 
 </details>
 
+## Roadmap
+
+- GPU acceleration in the guest (Direct3D and OpenGL) and a sharper, larger screen.
+
 ## Uninstall
 
 ```bash
