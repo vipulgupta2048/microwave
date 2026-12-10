@@ -129,16 +129,16 @@ Off by default. Opt in at start with `--share <folder>[:<drive or folder>]`
 ```bash
 microwave up --share ./project                  # Z: in Windows (next free letter, Z down)
 microwave up --share ./src:Y: --share-ro ~/docs # Y: read-write, Z: read-only
-microwave up --share ./project:C:\work\project  # a folder in the guest that links to it
+microwave up --share './project:C:\work\project'  # a folder in the guest that links to it
 ```
 
-Files are live both ways: create one on the Mac and open it from `cmd`,
-PowerShell or WSL (`/mnt/z`); write one in Windows and it is on the Mac.
+Files are live both ways: create one on the Mac and open it from `cmd`
+or PowerShell; write one in Windows and it is on the Mac.
 Shares only exist for the VM that `up --share` started, `status` lists
 them, and `down` (or the idle stop) removes them. They apply to a fresh
 start: an already-running VM is left as it is. `--offline` cannot be
 combined with `--share`. The MCP `windows_up` tool takes the same thing as
-`share` and `shareReadOnly`.
+`share` and `shareReadOnly` (Mac folders there must be absolute paths).
 
 How: the VM is restored from a saved running state, so new virtual hardware
 (virtio-fs, virtio-9p) cannot be added at `up`, and Windows has no inbox
@@ -192,8 +192,12 @@ drag. Put the files in a shared folder, or use `microwave cp`.
   one folder per flag, served on 127.0.0.1 only (the guest reaches it
   through user-mode networking), behind a random path per run, and nothing
   outside the folder is reachable (symlinks and `..` cannot escape).
-  `--share-ro` refuses every write at the server. The server dies with the
-  VM; nothing is left running or mapped after `down`.
+  `--share-ro` refuses every write at the server. The secret path is kept
+  in a 0600 file and handed to the guest over stdin, never on a command
+  line, and the guest copy is deleted after mapping. The server dies with
+  the VM; nothing is left running or mapped after `down`. An agent using
+  the MCP `windows_up` tool can choose which Mac folders to share, so only
+  give it to agents you would trust with those folders.
 - **Downloads:** official publishers only (Microsoft, GitHub releases of
   Git for Windows/PowerShell/WSL, Canonical, Fedora virtio-win), each with
   a pinned sha256 checked before use. See `internal/config/config.go`.

@@ -7,7 +7,9 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
 func TestParse(t *testing.T) {
@@ -194,5 +196,120 @@ func TestServerBindsLoopbackOnly(t *testing.T) {
 	defer s.Close()
 	if addr := s.ln.Addr().String(); !strings.HasPrefix(addr, "127.0.0.1:") {
 		t.Errorf("listens on %s", addr)
+	}
+}
+
+func TestSame(t *testing.T) {
+	a := Spec{Dir: "/a", Drive: "Z:"}
+	b := Spec{Dir: "/b", Drive: "Y:", ReadOnly: true}
+	if !Same([]Spec{a, b}, []Spec{b, a}) {
+		t.Error("order must not matter")
+	}
+	if Same([]Spec{a}, []Spec{a, b}) || Same([]Spec{a, a}, []Spec{a, b}) || Same([]Spec{a}, []Spec{{Dir: "/a", Drive: "Z:", ReadOnly: true}}) {
+		t.Error("different shares reported as the same")
+	}
+}
+
+func TestServerKeepsBackslashesInNames(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "a"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "a", "b"), []byte("nested"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, `a\b`), []byte("literal"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	st := serve(t, Spec{Dir: dir, Drive: "Z:"})
+	m := st.Shares[0]
+	if _, body := do(t, "GET", local(st, m, "a%5Cb"), ""); body != "literal" {
+		t.Errorf("a\\b served %q, want the file literally named that", body)
+	}
+	if _, body := do(t, "GET", local(st, m, "a/b"), ""); body != "nested" {
+		t.Errorf("a/b served %q", body)
+	}
+}
+
+func TestServerListsAFolderWithANamedPipe(t *testing.T) {
+	dir := t.TempDir()
+	if err := syscall.Mkfifo(filepath.Join(dir, "pipe"), 0o600); err != nil {
+		t.Skipf("no named pipes here: %v", err)
+	}
+	st := serve(t, Spec{Dir: dir, Drive: "Z:", ReadOnly: true})
+	done := make(chan int, 1)
+	go func() {
+		code, _ := do(t, "PROPFIND", local(st, st.Shares[0], ""), "")
+		done <- code
+	}()
+	select {
+	case code := <-done:
+		if code != 207 {
+			t.Errorf("PROPFIND = %d", code)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("listing hangs on a named pipe")
+	}
+}
+
+func TestParseResolvesSymlinksBeforeDotDot(t *testing.T) {
+	base := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(base, "real", "deep"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(base, "real", "deep"), filepath.Join(base, "link")); err != nil {
+		t.Fatal(err)
+	}
+	spec, err := Parse(base+"/link/..", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _ := filepath.EvalSymlinks(filepath.Join(base, "real"))
+	if spec.Dir != want {
+		t.Errorf("link/.. shares %s, want %s (the symlink target's parent, not %s)", spec.Dir, want, base)
+	}
+}
+
+func TestServerMoveNeverLosesTheDestination(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "final.txt"), []byte("kept"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	st := serve(t, Spec{Dir: dir, Drive: "Z:"})
+	m := st.Shares[0]
+	move := func(from, to string) int {
+		req, _ := http.NewRequest("MOVE", local(st, m, from), nil)
+		req.Header.Set("Destination", local(st, m, to))
+		req.Header.Set("Overwrite", "T")
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	// A retried move: draft.txt is already gone.
+	if code := move("draft.txt", "final.txt"); code != 404 {
+		t.Errorf("retried MOVE = %d, want 404", code)
+	}
+	if data, _ := os.ReadFile(filepath.Join(dir, "final.txt")); string(data) != "kept" {
+		t.Errorf("destination lost: %q", data)
+	}
+	// A case-only rename: on a case-insensitive disk both names are one file.
+	if _, err := os.Stat(filepath.Join(dir, "FINAL.TXT")); err == nil {
+		if code := move("final.txt", "FINAL.TXT"); code != 204 {
+			t.Errorf("case-only MOVE = %d", code)
+		}
+		if data, _ := os.ReadFile(filepath.Join(dir, "FINAL.TXT")); string(data) != "kept" {
+			t.Errorf("file lost by a case-only rename: %q", data)
+		}
+	}
+}
+
+func TestServerCapsXMLBodies(t *testing.T) {
+	st := serve(t, Spec{Dir: t.TempDir(), Drive: "Z:"})
+	big := strings.Repeat("x", maxXMLBody+1024)
+	if code, _ := do(t, "PROPFIND", local(st, st.Shares[0], ""), big); code < 400 {
+		t.Errorf("oversized PROPFIND = %d", code)
 	}
 }

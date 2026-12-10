@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -128,16 +129,58 @@ func handler(m Mount, root *os.Root) http.Handler {
 			http.Error(w, "read-only share", http.StatusForbidden)
 			return
 		}
+		// XML bodies are small; file bodies (PUT) stream unbounded.
+		if r.Method == "PROPFIND" || r.Method == "PROPPATCH" || r.Method == "LOCK" {
+			r.Body = http.MaxBytesReader(w, r.Body, maxXMLBody)
+		}
+		if r.Method == "MOVE" && guardMove(w, r, dav.Prefix, root) {
+			return
+		}
 		dav.ServeHTTP(w, r)
 	})
+}
+
+// maxXMLBody caps PROPFIND, PROPPATCH and LOCK bodies, which the WebDAV
+// library reads into memory.
+const maxXMLBody = 1 << 20
+
+// guardMove covers two MOVE cases where the library deletes the destination
+// first and would lose data: a retried move whose source is already gone
+// (answered 404 instead of deleting the destination), and a rename that only
+// changes case on a case-insensitive disk, where source and destination are
+// the same file (renamed directly). It reports whether it answered.
+func guardMove(w http.ResponseWriter, r *http.Request, prefix string, root *os.Root) bool {
+	src := rel(strings.TrimPrefix(r.URL.Path, prefix))
+	srcInfo, err := root.Stat(src)
+	if errors.Is(err, fs.ErrNotExist) {
+		http.Error(w, "source not found", http.StatusNotFound)
+		return true
+	}
+	dest, err := url.Parse(r.Header.Get("Destination"))
+	if err != nil || !strings.HasPrefix(dest.Path, prefix+"/") {
+		return false // the library rejects it
+	}
+	dst := rel(strings.TrimPrefix(dest.Path, prefix))
+	dstInfo, err := root.Stat(dst)
+	if srcInfo == nil || err != nil || src == dst || src == "." || !os.SameFile(srcInfo, dstInfo) {
+		return false
+	}
+	if err := root.Rename(src, dst); err != nil {
+		http.Error(w, err.Error(), http.StatusForbidden)
+		return true
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return true
 }
 
 // rootFS is a webdav.FileSystem confined to an os.Root: symlinks and ".."
 // cannot reach outside the shared folder.
 type rootFS struct{ root *os.Root }
 
+// rel turns a WebDAV path into one relative to the share root. A backslash is
+// a legal character in a Mac file name, so it is kept as one.
 func rel(name string) string {
-	name = strings.TrimPrefix(strings.ReplaceAll(name, "\\", "/"), "/")
+	name = strings.TrimPrefix(name, "/")
 	if name == "" {
 		return "."
 	}
@@ -149,6 +192,11 @@ func (f rootFS) Mkdir(_ context.Context, name string, perm os.FileMode) error {
 }
 
 func (f rootFS) OpenFile(_ context.Context, name string, flag int, perm os.FileMode) (webdav.File, error) {
+	// Opening a named pipe or device blocks (a listing would hang on it), so
+	// only regular files and folders are ever opened.
+	if info, err := f.root.Stat(rel(name)); err == nil && !info.Mode().IsRegular() && !info.IsDir() {
+		return nil, fmt.Errorf("%s is not a regular file or folder: %w", name, fs.ErrPermission)
+	}
 	file, err := f.root.OpenFile(rel(name), flag, perm)
 	if err != nil {
 		return nil, err

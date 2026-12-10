@@ -89,11 +89,17 @@ func resolveDir(dir string) (string, error) {
 		}
 		dir = filepath.Join(home, dir[2:])
 	}
-	abs, err := filepath.Abs(dir)
-	if err != nil {
-		return "", fmt.Errorf("resolve %s: %w", dir, err)
+	// Resolve symlinks before ".." is collapsed: filepath.Abs would clean
+	// "link/.." lexically, so the folder the user named could differ from the
+	// one that is shared ("/var/.." is /private on a Mac, not /).
+	if !filepath.IsAbs(dir) {
+		cwd, err := os.Getwd()
+		if err != nil {
+			return "", fmt.Errorf("resolve %s: %w", dir, err)
+		}
+		dir = cwd + string(filepath.Separator) + dir
 	}
-	real, err := filepath.EvalSymlinks(abs)
+	real, err := filepath.EvalSymlinks(dir)
 	if err != nil {
 		return "", fmt.Errorf("share folder %s: %w", dir, err)
 	}
@@ -155,4 +161,22 @@ func ParseAll(readWrite, readOnly []string) ([]Spec, error) {
 		specs = append(specs, spec)
 	}
 	return Assign(specs)
+}
+
+// Same reports whether two lists describe the same shares, ignoring order.
+func Same(a, b []Spec) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	seen := map[Spec]int{}
+	for _, s := range a {
+		seen[s]++
+	}
+	for _, s := range b {
+		if seen[s] == 0 {
+			return false
+		}
+		seen[s]--
+	}
+	return true
 }

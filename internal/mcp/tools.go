@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -102,6 +103,9 @@ func up(ctx context.Context, _ *sdk.CallToolRequest, in upInput) (*sdk.CallToolR
 	if err := ops.RequireImage(); err != nil {
 		return nil, upOutput{}, err
 	}
+	if err := requireAbsoluteShares(in.Share, in.ShareReadOnly); err != nil {
+		return nil, upOutput{}, err
+	}
 	specs, err := share.ParseAll(in.Share, in.ShareReadOnly)
 	if err != nil {
 		return nil, upOutput{}, err
@@ -113,6 +117,9 @@ func up(ctx context.Context, _ *sdk.CallToolRequest, in upInput) (*sdk.CallToolR
 	var out upOutput
 	err = ops.WithMutex(ctx, func() error {
 		if vm.Running() {
+			if err := checkRunningShares(specs); err != nil {
+				return err
+			}
 			out = runningOutput()
 			return nil
 		}
@@ -127,6 +134,36 @@ func up(ctx context.Context, _ *sdk.CallToolRequest, in upInput) (*sdk.CallToolR
 		return nil
 	})
 	return nil, out, err
+}
+
+// requireAbsoluteShares: the server's working directory is not the caller's,
+// so "." would share whatever folder the MCP server happened to start in.
+func requireAbsoluteShares(lists ...[]string) error {
+	for _, list := range lists {
+		for _, arg := range list {
+			if !strings.HasPrefix(arg, "/") && !strings.HasPrefix(arg, "~/") {
+				return fmt.Errorf("share %q: the Mac folder must be an absolute path (or start with ~/)", arg)
+			}
+		}
+	}
+	return nil
+}
+
+// checkRunningShares refuses a share request the running VM was not started
+// with: shares only exist from a fresh start, and silently ignoring them
+// would hand the agent a VM without the folder it asked for.
+func checkRunningShares(want []share.Spec) error {
+	if len(want) == 0 {
+		return nil
+	}
+	var have []share.Spec
+	if ready := vm.Status().Ready; ready != nil {
+		have = ready.Shares
+	}
+	if !share.Same(want, have) {
+		return errors.New("the VM is already running without those shared folders; shares only apply to a fresh start: stop it with windows_down, then windows_up again")
+	}
+	return nil
 }
 
 func runningOutput() upOutput {

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vipulgupta2048/microwave/internal/brand"
 	"github.com/vipulgupta2048/microwave/internal/config"
 	"github.com/vipulgupta2048/microwave/internal/share"
 	"github.com/vipulgupta2048/microwave/internal/sshx"
@@ -43,17 +44,37 @@ func mountShares(ctx context.Context, specs []share.Spec) error {
 	if err != nil {
 		return err
 	}
-	var lines []string
-	for _, mount := range state.Shares {
-		lines = append(lines, mountLine(state, mount))
+	if len(state.Shares) != len(specs) {
+		return fmt.Errorf("shared folders are not being served: asked for %d, the server has %d", len(specs), len(state.Shares))
 	}
-	script := strings.Join(append([]string{webClientSetup}, lines...), " && ")
-	res := sshx.Run(ctx, script, sshx.Opts{Timeout: 60 * time.Second})
+	if len(specs) == 0 {
+		return nil
+	}
+	// The share URLs hold the secret path, so the commands go to the guest
+	// as a batch file over stdin: ssh would otherwise put them in this
+	// process's argv, which any local user can read with ps.
+	script := fmt.Sprintf(`%s\exec\share-%s.cmd`, brand.GuestDir, state.Shares[0].Token[:8])
+	if err := sshx.UploadText(ctx, script, []byte(mountScript(state))); err != nil {
+		return fmt.Errorf("stage the share mapping: %w", err)
+	}
+	// Delete the script whatever the outcome; it holds the secret paths.
+	defer sshx.Run(context.WithoutCancel(ctx), fmt.Sprintf(`del /q "%s"`, script), sshx.Opts{Timeout: 10 * time.Second})
+	res := sshx.Run(ctx, fmt.Sprintf(`cmd /c "%s"`, script), sshx.Opts{Timeout: 60 * time.Second})
 	if res.Code != 0 {
 		detail := strings.TrimSpace(res.Stderr + res.Stdout)
 		return fmt.Errorf("map shared folders in Windows (exit %d): %s", res.Code, detail)
 	}
 	return nil
+}
+
+// mountScript is the guest batch file: WebClient setup, then one mapping per
+// share, stopping at the first failure.
+func mountScript(state share.State) string {
+	lines := []string{"@echo off", webClientSetup + " || exit /b 1"}
+	for _, mount := range state.Shares {
+		lines = append(lines, mountLine(state, mount)+" || exit /b 1")
+	}
+	return strings.Join(lines, "\r\n") + "\r\n"
 }
 
 // webClientSetup starts the WebDAV client. FileSizeLimitInBytes defaults to
@@ -68,7 +89,9 @@ func mountLine(state share.State, m share.Mount) string {
 	if m.Drive != "" {
 		return fmt.Sprintf("net use %s %s /persistent:no >nul", m.Drive, url)
 	}
-	return fmt.Sprintf(`mklink /D "%s" "%s" >nul`, m.Path, uncPath(state, m))
+	// mklink does not create the folder the link sits in.
+	parent := m.Path[:strings.LastIndex(m.Path, `\`)]
+	return fmt.Sprintf(`(if not exist "%s" mkdir "%s") && mklink /D "%s" "%s" >nul`, parent, parent, m.Path, uncPath(state, m))
 }
 
 func uncPath(state share.State, m share.Mount) string {

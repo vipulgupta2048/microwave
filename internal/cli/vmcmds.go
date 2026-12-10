@@ -45,9 +45,10 @@ var phaseLabel = map[vm.Phase]string{
 	vm.PhaseClock:   "ready",
 }
 
+func ms(v int64) time.Duration { return time.Duration(max(v, 0)) * time.Millisecond }
+
 // upSteps splits the cumulative *Ms fields of vm.Ready into per-phase rows.
 func upSteps(r vm.Ready) []ui.StepRow {
-	ms := func(v int64) time.Duration { return time.Duration(max(v, 0)) * time.Millisecond }
 	clock := "not synced"
 	if r.ClockSynced {
 		clock = "synced"
@@ -59,11 +60,12 @@ func upSteps(r vm.Ready) []ui.StepRow {
 	if r.Cold {
 		// No saved state: QEMU starts, Windows boots from disk with the real
 		// clock, so there is no restore and no clock step.
-		return []ui.StepRow{
+		rows := []ui.StepRow{
 			{Label: "prepare", Detail: "throwaway overlay", D: ms(r.PrepareMs)},
 			{Label: "boot", Detail: "cold boot from disk", D: ms(r.SSHReadyMs - r.PrepareMs)},
-			{Label: "ssh", Detail: ssh, D: ms(r.TotalMs - r.SSHReadyMs)},
+			{Label: "ssh", Detail: ssh, D: ms(r.TotalMs - r.SSHReadyMs - r.ShareMs)},
 		}
+		return withShareRow(rows, r)
 	}
 	rows := []ui.StepRow{
 		{Label: "prepare", Detail: "throwaway overlay", D: ms(r.PrepareMs)},
@@ -71,6 +73,11 @@ func upSteps(r vm.Ready) []ui.StepRow {
 		{Label: "ssh", Detail: ssh, D: ms(r.SSHReadyMs - r.RestoreMs)},
 		{Label: "clock", Detail: clock, D: ms(r.TotalMs - r.SSHReadyMs - r.ShareMs)},
 	}
+	return withShareRow(rows, r)
+}
+
+// withShareRow appends the share step when folders were mapped.
+func withShareRow(rows []ui.StepRow, r vm.Ready) []ui.StepRow {
 	if len(r.Shares) > 0 {
 		rows = append(rows, ui.StepRow{Label: "share", Detail: fmt.Sprintf("%d folder(s) mapped", len(r.Shares)), D: ms(r.ShareMs)})
 	}
@@ -137,7 +144,7 @@ func (a *app) upCmd() *cobra.Command {
 		Short: "Start Windows from the saved warm state (about 2-3 s)",
 		Args:  cobra.NoArgs,
 		Example: "  " + brand.Name + " up --share ./project            # shows up as Z: in Windows\n" +
-			"  " + brand.Name + " up --share ./src:Y: --share-ro ~/docs:C:\\docs",
+			"  " + brand.Name + " up --share ./src:Y: --share-ro '~/docs:C:\\docs'",
 	}
 	flags := cmd.Flags()
 	flags.BoolVar(&opts.VNC, "vnc", false, "also listen for VNC on 127.0.0.1 (see: vnc)")
@@ -237,7 +244,7 @@ func (a *app) alreadyUp(opts vm.UpOptions) error {
 	if status.Ready == nil {
 		return fmt.Errorf("the VM is running but not ready; check: %s status", brand.Name)
 	}
-	if opts.VNC && status.Ready.VNCPort == 0 || opts.Offline || opts.Cold || len(opts.Shares) > 0 {
+	if opts.VNC && status.Ready.VNCPort == 0 || opts.Offline || opts.Cold || !sharesMatch(opts.Shares, status.Ready.Shares) {
 		return ui.Explain("the VM is already running without those options",
 			"--vnc, --offline, --cold, --share and --share-ro only apply to a fresh start", brand.Name+" reset  (then up with the flags)")
 	}
@@ -363,4 +370,10 @@ func (a *app) resetCmd() *cobra.Command {
 		})
 	})
 	return cmd
+}
+
+// sharesMatch is true when no shares were asked for, or the running VM
+// already has exactly those.
+func sharesMatch(want, have []share.Spec) bool {
+	return len(want) == 0 || share.Same(want, have)
 }
