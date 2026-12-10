@@ -28,7 +28,10 @@ const (
 )
 
 // autoISOTimeout bounds the whole link and hash lookup.
-const autoISOTimeout = 90 * time.Second
+const (
+	autoISOTimeout       = 90 * time.Second
+	publishedHashTimeout = 15 * time.Second
+)
 
 // checkPayload is the JSON shape of one doctor check.
 type checkPayload struct {
@@ -231,13 +234,17 @@ func (a *app) setupDone(took time.Duration, already bool) error {
 // The Microsoft lookup is best effort: on any failure it says why and falls
 // back to asking for a link or a file.
 func (a *app) resolveISO(ctx context.Context, f setupFlags) (image.ISOSource, error) {
+	client := winiso.NewClient()
 	if f.isoURL != "" || f.isoFile != "" {
-		return image.ISOSource{URL: f.isoURL, File: expandHome(f.isoFile)}, nil
+		return image.ISOSource{URL: f.isoURL, File: expandHome(f.isoFile), SHA256: publishedHash(ctx, client)}, nil
 	}
 	if fileExists(filepath.Join(config.Paths().Downloads, config.WindowsISO.Name)) || image.HasSeedISO() {
 		return image.ISOSource{}, nil
 	}
-	src, err := a.autoISO(ctx, winiso.NewClient())
+	src, err := a.autoISO(ctx, client)
+	if ctx.Err() != nil {
+		return image.ISOSource{}, ctx.Err()
+	}
 	if err == nil {
 		return src, nil
 	}
@@ -246,7 +253,20 @@ func (a *app) resolveISO(ctx context.Context, f setupFlags) (image.ISOSource, er
 		return image.ISOSource{}, usage(isoMissing())
 	}
 	url, file, err := a.promptISO(os.Stdin)
-	return image.ISOSource{URL: url, File: file}, err
+	return image.ISOSource{URL: url, File: file, SHA256: publishedHash(ctx, client)}, err
+}
+
+// publishedHash is the SHA256 Microsoft lists for the current ISO, or "" when
+// it cannot be read: a manually supplied ISO of a newer build can then still
+// be verified, and the pinned hash alone applies otherwise.
+func publishedHash(ctx context.Context, client *winiso.Client) string {
+	ctx, cancel := context.WithTimeout(ctx, publishedHashTimeout)
+	defer cancel()
+	hash, err := client.PublishedHash(ctx)
+	if err != nil {
+		return ""
+	}
+	return hash
 }
 
 // autoISO asks Microsoft for the current English (United States) ARM64 link
@@ -254,6 +274,7 @@ func (a *app) resolveISO(ctx context.Context, f setupFlags) (image.ISOSource, er
 // it only the pinned hash is accepted, so a refreshed ISO fails verification
 // instead of being trusted unchecked.
 func (a *app) autoISO(ctx context.Context, client *winiso.Client) (image.ISOSource, error) {
+	parent := ctx
 	ctx, cancel := context.WithTimeout(ctx, autoISOTimeout)
 	defer cancel()
 	link, err := client.Link(ctx)
@@ -263,11 +284,14 @@ func (a *app) autoISO(ctx context.Context, client *winiso.Client) (image.ISOSour
 	src := image.ISOSource{URL: link.URL}
 	hash, err := client.PublishedHash(ctx)
 	if err != nil {
-		fmt.Fprintf(a.out.Err, "%s Microsoft's published hash is unavailable (%v); accepting only the pinned hash\n", a.out.Mark(), err)
+		if parent.Err() != nil {
+			return image.ISOSource{}, parent.Err()
+		}
+		a.out.Hint("Microsoft's published hash is unavailable (%v); accepting only the pinned hash", err)
 		return src, nil
 	}
 	src.SHA256 = hash
-	fmt.Fprintf(a.out.Err, "%s got a fresh link from Microsoft for %s\n", a.out.Tick(), link.FileName)
+	a.out.Hint("got a fresh link from Microsoft for %q", link.FileName)
 	return src, nil
 }
 

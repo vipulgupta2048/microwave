@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Values the download page itself uses (public, constant in Fido since 2023).
@@ -70,13 +71,29 @@ type Client struct {
 // NewClient talks to Microsoft with a hard timeout per request.
 func NewClient() *Client {
 	return &Client{
-		HTTP:        &http.Client{Timeout: 20 * time.Second},
+		HTTP:        &http.Client{Timeout: 20 * time.Second, CheckRedirect: microsoftOnly},
 		Tags:        "https://vlscppe.microsoft.com/tags",
 		Fingerprint: "https://ov-df.microsoft.com/",
 		Connector:   "https://www.microsoft.com/software-download-connector/api",
 		HashPage:    hashPageURL,
 		NewSession:  newSessionID,
 	}
+}
+
+// microsoftOnly refuses a redirect that leaves https or Microsoft, so a
+// published hash can only come from Microsoft.
+func microsoftOnly(req *http.Request, via []*http.Request) error {
+	if len(via) >= 5 {
+		return errors.New("too many redirects")
+	}
+	if req.URL.Scheme != "https" || !isMicrosoft(req.URL.Hostname()) {
+		return fmt.Errorf("redirect to %s, not Microsoft", req.URL.Hostname())
+	}
+	return nil
+}
+
+func isMicrosoft(host string) bool {
+	return strings.HasSuffix(host, ".microsoft.com")
 }
 
 // Link requests the English (United States) Windows 11 ARM64 ISO link.
@@ -153,13 +170,24 @@ type apiError struct {
 	Type       int
 }
 
-type skuResponse struct {
+// validation is the envelope the service also reports errors in.
+type validation struct {
 	Errors []apiError
-	Skus   []struct{ ID, Language string }
+}
+
+func (v validation) all(top []apiError) []apiError {
+	return append(append([]apiError{}, top...), v.Errors...)
+}
+
+type skuResponse struct {
+	Errors              []apiError
+	ValidationContainer validation
+	Skus                []struct{ ID, Language string }
 }
 
 type linkResponse struct {
 	Errors                 []apiError
+	ValidationContainer    validation
 	ProductDownloadOptions []struct {
 		URI          string `json:"Uri"`
 		DownloadType int
@@ -183,7 +211,7 @@ func parseSKU(body []byte) (string, error) {
 	if err := json.Unmarshal(body, &res); err != nil {
 		return "", fmt.Errorf("language list is not JSON: %w", err)
 	}
-	if err := firstError(res.Errors); err != nil {
+	if err := firstError(res.ValidationContainer.all(res.Errors)); err != nil {
 		return "", err
 	}
 	for _, sku := range res.Skus {
@@ -210,7 +238,7 @@ func parseLink(body []byte) (Link, error) {
 	if err := json.Unmarshal(body, &res); err != nil {
 		return Link{}, fmt.Errorf("download link is not JSON: %w", err)
 	}
-	if err := firstError(res.Errors); err != nil {
+	if err := firstError(res.ValidationContainer.all(res.Errors)); err != nil {
 		return Link{}, err
 	}
 	for _, option := range res.ProductDownloadOptions {
@@ -224,18 +252,21 @@ func parseLink(body []byte) (Link, error) {
 
 // linkFrom accepts only an https link to an .iso on a Microsoft host.
 func linkFrom(raw string, expires time.Time) (Link, error) {
+	if !expires.IsZero() && time.Now().After(expires) {
+		return Link{}, errors.New("Microsoft's link has already expired")
+	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" {
 		return Link{}, errors.New("Microsoft returned an unusable link")
 	}
-	if !strings.HasSuffix(u.Hostname(), ".microsoft.com") {
+	if !isMicrosoft(u.Hostname()) {
 		return Link{}, fmt.Errorf("download link points at %s, not Microsoft", u.Hostname())
 	}
 	name := u.Path[strings.LastIndex(u.Path, "/")+1:]
 	if !strings.HasSuffix(strings.ToLower(name), ".iso") {
 		return Link{}, errors.New("Microsoft's link is not an ISO")
 	}
-	return Link{URL: raw, FileName: name, Expires: expires}, nil
+	return Link{URL: raw, FileName: printable(name), Expires: expires}, nil
 }
 
 func firstError(errs []apiError) error {
@@ -244,9 +275,20 @@ func firstError(errs []apiError) error {
 	}
 	first := errs[0]
 	if strings.Contains(first.Key, "Sentinel") || first.Type == 9 {
-		return fmt.Errorf("%w: %s", ErrRejected, first.Value)
+		return fmt.Errorf("%w: %s", ErrRejected, printable(first.Value))
 	}
-	return fmt.Errorf("microsoft: %s", first.Value)
+	return fmt.Errorf("microsoft: %s", printable(first.Value))
+}
+
+// printable drops control characters from text the service controls, so it
+// cannot rewrite what the terminal shows.
+func printable(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, s)
 }
 
 func (c *Client) get(ctx context.Context, endpoint string, headers map[string]string) ([]byte, error) {

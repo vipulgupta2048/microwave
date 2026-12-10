@@ -4,6 +4,7 @@ package winiso
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"testing"
 	"time"
@@ -35,5 +36,9 @@ func TestLive(t *testing.T) {
 	t.Logf("status=%d content-length=%d content-range=%s", res.StatusCode, res.ContentLength, res.Header.Get("Content-Range"))
 	if res.StatusCode != http.StatusPartialContent {
 		t.Fatalf("status %d", res.StatusCode)
+	}
+	n, err := io.Copy(io.Discard, res.Body)
+	if err != nil || n != 1<<20 {
+		t.Fatalf("read %d bytes of the first MiB: %v", n, err)
 	}
 }
