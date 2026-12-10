@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/vipulgupta2048/microwave/internal/agents"
 	"github.com/vipulgupta2048/microwave/internal/brand"
 	"github.com/vipulgupta2048/microwave/internal/ui"
 )
@@ -22,6 +23,9 @@ type app struct {
 	quiet    bool
 	noColor  bool
 	deadline time.Duration
+
+	// agentEnv overrides where `agents` looks (tests point it at a temp HOME).
+	agentEnv *agents.Env
 }
 
 // Execute runs the CLI and returns the process exit code.
@@ -97,7 +101,7 @@ func (a *app) root() *cobra.Command {
 	root.AddCommand(
 		a.setupCmd(), a.doctorCmd(), a.upCmd(), a.downCmd(), a.statusCmd(), a.resetCmd(),
 		a.execCmd(), a.shellCmd(), a.cpCmd(), a.screenshotCmd(), a.vncCmd(), a.termCmd(),
-		a.benchCmd(), a.mcpCmd(), a.skillCmd(), a.versionCmd(), a.superviseCmd(),
+		a.benchCmd(), a.mcpCmd(), a.skillCmd(), a.agentsCmd(), a.versionCmd(), a.superviseCmd(),
 	)
 	return root
 }
