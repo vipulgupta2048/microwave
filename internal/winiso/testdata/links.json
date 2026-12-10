@@ -1,0 +1,19 @@
+{
+ "ProductDownloadOptions": [
+  {
+   "Name": "Windows 11 ARM 64 26H2 26300.9457 English",
+   "Uri": "https://software.download.prss.microsoft.com/dbazure/Windows11_Client_arm64_en-us_26300_9457.iso?t=TOKEN&P1=1&P2=602&P3=2&P4=SIG",
+   "ProductDisplayName": "Windows 11 ARM 64 26H2 26300.9457",
+   "Language": "English",
+   "LocalizedProductDisplayName": "Windows 11 ARM 64 26H2 26300.9457 English",
+   "LocalizedLanguage": "English (United States)",
+   "DownloadType": 2
+  }
+ ],
+ "ProductDownload": null,
+ "ValidationContainer": {
+  "ErrorList": [],
+  "Errors": []
+ },
+ "DownloadExpirationDatetime": "2026-12-11T15:06:19.5982294Z"
+}

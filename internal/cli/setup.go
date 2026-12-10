@@ -16,6 +16,7 @@ import (
 	"github.com/vipulgupta2048/microwave/internal/lock"
 	"github.com/vipulgupta2048/microwave/internal/ui"
 	"github.com/vipulgupta2048/microwave/internal/vm"
+	"github.com/vipulgupta2048/microwave/internal/winiso"
 )
 
 // Setup phases, in order.
@@ -24,6 +25,12 @@ const (
 	phaseDownloads = "verify downloads"
 	phaseInstall   = "install Windows"
 	phaseWarm      = "save warm state"
+)
+
+// autoISOTimeout bounds the whole link and hash lookup.
+const (
+	autoISOTimeout       = 90 * time.Second
+	publishedHashTimeout = 15 * time.Second
 )
 
 // checkPayload is the JSON shape of one doctor check.
@@ -102,12 +109,12 @@ func (a *app) setupCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "setup",
 		Short: "Build the Windows image once (about half an hour, mostly unattended)",
-		Long: "Checks this Mac, verifies the pinned downloads, installs Windows unattended and saves\n" +
+		Long: "Checks this Mac, fetches the Windows ISO link from Microsoft (or use --iso-url / --iso-file), verifies the downloads, installs Windows unattended and saves\n" +
 			"the warm state that `up` restores in seconds. Safe to re-run: finished stages are skipped.",
 		Args: cobra.NoArgs,
 	}
 	flags := cmd.Flags()
-	flags.StringVar(&f.isoURL, "iso-url", "", "Windows 11 ARM64 ISO download URL (from Microsoft's page)")
+	flags.StringVar(&f.isoURL, "iso-url", "", "Windows 11 ARM64 ISO download URL (skips the automatic lookup)")
 	flags.StringVar(&f.isoFile, "iso-file", "", "path to a Windows 11 ARM64 ISO you already downloaded")
 	flags.BoolVar(&f.rebuildWarm, "rebuild-warm", false, "redo only the warm state")
 	flags.BoolVar(&f.rebuild, "rebuild", false, "redo everything, including the Windows install")
@@ -157,7 +164,7 @@ func (a *app) setup(ctx context.Context, f setupFlags) error {
 		a.printChecks(checks)
 		return usage(ui.Explain("this Mac is not ready", failed[0].Name+": "+failed[0].Detail, failed[0].Fix))
 	}
-	isoURL, isoFile, err := a.resolveISO(f)
+	src, err := a.resolveISO(ctx, f)
 	if err != nil {
 		return err
 	}
@@ -165,7 +172,7 @@ func (a *app) setup(ctx context.Context, f setupFlags) error {
 	started := time.Now()
 	err = ui.RunSetup(ctx, a.out, []string{phaseDoctor, phaseDownloads, phaseInstall, phaseWarm},
 		func(ctx context.Context, report func(ui.Progress)) error {
-			return a.build(ctx, isoURL, isoFile, report)
+			return a.build(ctx, src, report)
 		})
 	if err != nil {
 		return err
@@ -175,7 +182,7 @@ func (a *app) setup(ctx context.Context, f setupFlags) error {
 
 // build runs the three engine stages, skipping any already on disk. Engine
 // events are re-labelled with the phase that is running.
-func (a *app) build(ctx context.Context, isoURL, isoFile string, report func(ui.Progress)) error {
+func (a *app) build(ctx context.Context, src image.ISOSource, report func(ui.Progress)) error {
 	phaseOf := func(name string) image.Progress {
 		return func(e image.Event) {
 			detail := e.Detail
@@ -187,7 +194,7 @@ func (a *app) build(ctx context.Context, isoURL, isoFile string, report func(ui.
 	}
 	report(ui.Progress{Step: phaseDoctor, Detail: "host checks passed"})
 	report(ui.Progress{Step: phaseDownloads, Detail: "verifying pinned downloads"})
-	iso, err := image.VerifyDownloads(ctx, isoURL, isoFile, phaseOf(phaseDownloads))
+	iso, err := image.VerifyDownloads(ctx, src, phaseOf(phaseDownloads))
 	if err != nil {
 		return err
 	}
@@ -223,18 +230,69 @@ func (a *app) setupDone(took time.Duration, already bool) error {
 }
 
 // resolveISO decides where the Windows ISO comes from: the flags, a file
-// already in the downloads folder, or a prompt.
-func (a *app) resolveISO(f setupFlags) (url, file string, err error) {
+// already in the downloads folder, a fresh link from Microsoft, or a prompt.
+// The Microsoft lookup is best effort: on any failure it says why and falls
+// back to asking for a link or a file.
+func (a *app) resolveISO(ctx context.Context, f setupFlags) (image.ISOSource, error) {
+	client := winiso.NewClient()
 	if f.isoURL != "" || f.isoFile != "" {
-		return f.isoURL, expandHome(f.isoFile), nil
+		return image.ISOSource{URL: f.isoURL, File: expandHome(f.isoFile), SHA256: publishedHash(ctx, client)}, nil
 	}
-	if fileExists(filepath.Join(config.Paths().Downloads, config.WindowsISO.Name)) {
-		return "", "", nil
+	if fileExists(filepath.Join(config.Paths().Downloads, config.WindowsISO.Name)) || image.HasSeedISO() {
+		return image.ISOSource{}, nil
 	}
+	src, err := a.autoISO(ctx, client)
+	if ctx.Err() != nil {
+		return image.ISOSource{}, ctx.Err()
+	}
+	if err == nil {
+		return src, nil
+	}
+	fmt.Fprintf(a.out.Err, "%s could not get the Windows ISO link from Microsoft automatically: %v\n", a.out.Cross(), err)
 	if !interactive() {
-		return "", "", usage(isoMissing())
+		return image.ISOSource{}, usage(isoMissing())
 	}
-	return a.promptISO(os.Stdin)
+	url, file, err := a.promptISO(os.Stdin)
+	return image.ISOSource{URL: url, File: file, SHA256: publishedHash(ctx, client)}, err
+}
+
+// publishedHash is the SHA256 Microsoft lists for the current ISO, or "" when
+// it cannot be read: a manually supplied ISO of a newer build can then still
+// be verified, and the pinned hash alone applies otherwise.
+func publishedHash(ctx context.Context, client *winiso.Client) string {
+	ctx, cancel := context.WithTimeout(ctx, publishedHashTimeout)
+	defer cancel()
+	hash, err := client.PublishedHash(ctx)
+	if err != nil {
+		return ""
+	}
+	return hash
+}
+
+// autoISO asks Microsoft for the current English (United States) ARM64 link
+// and for the SHA256 it publishes for that ISO. The hash is optional: without
+// it only the pinned hash is accepted, so a refreshed ISO fails verification
+// instead of being trusted unchecked.
+func (a *app) autoISO(ctx context.Context, client *winiso.Client) (image.ISOSource, error) {
+	parent := ctx
+	ctx, cancel := context.WithTimeout(ctx, autoISOTimeout)
+	defer cancel()
+	link, err := client.Link(ctx)
+	if err != nil {
+		return image.ISOSource{}, err
+	}
+	src := image.ISOSource{URL: link.URL}
+	hash, err := client.PublishedHash(ctx)
+	if err != nil {
+		if parent.Err() != nil {
+			return image.ISOSource{}, parent.Err()
+		}
+		a.out.Hint("Microsoft's published hash is unavailable (%v); accepting only the pinned hash", err)
+		return src, nil
+	}
+	src.SHA256 = hash
+	a.out.Hint("got a fresh link from Microsoft for %q", link.FileName)
+	return src, nil
 }
 
 // isoMissing explains how to supply the ISO non-interactively.

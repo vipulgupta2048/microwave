@@ -27,10 +27,10 @@ var ErrNoISO = errors.New("windows iso not found")
 
 // VerifyDownloads makes sure the Windows ISO and every pinned download are
 // in Downloads with the expected sha256, fetching what is missing. The ISO
-// comes from isoFile (cloned when the filesystem allows) or isoURL; the
-// download link is per-session (24 h) from Microsoft's page, so the user
-// brings the link or the file. It returns the ISO path.
-func VerifyDownloads(ctx context.Context, isoURL, isoFile string, p Progress) (string, error) {
+// comes from src.File (cloned when the filesystem allows) or src.URL; the
+// download link is per-session (24 h) from Microsoft, fetched by setup or
+// brought by the user. It returns the ISO path.
+func VerifyDownloads(ctx context.Context, src ISOSource, p Progress) (string, error) {
 	paths := config.Paths()
 	// Before anything below creates Home as a side effect with 0755.
 	if err := config.EnsureHome(); err != nil {
@@ -40,7 +40,7 @@ func VerifyDownloads(ctx context.Context, isoURL, isoFile string, p Progress) (s
 		return "", fmt.Errorf("create downloads dir: %w", err)
 	}
 	isoPath := filepath.Join(paths.Downloads, config.WindowsISO.Name)
-	if err := ensureISO(ctx, isoPath, isoURL, isoFile, p); err != nil {
+	if err := ensureISO(ctx, isoPath, src.URL, src.File, p); err != nil {
 		return "", err
 	}
 	items := append([]config.Download{config.WindowsISO}, config.Downloads...)
@@ -51,11 +51,28 @@ func VerifyDownloads(ctx context.Context, isoURL, isoFile string, p Progress) (s
 				return "", err
 			}
 		}
-		if err := verifyFile(ctx, item, path, p); err != nil {
+		accepted := []string{item.SHA256}
+		isISO := item.Name == config.WindowsISO.Name
+		if isISO {
+			accepted = append(accepted, src.SHA256, recordedHash(path))
+		}
+		actual, err := checkFile(ctx, item, path, p, accepted...)
+		if err != nil {
 			return "", err
+		}
+		if isISO && !strings.EqualFold(actual, item.SHA256) {
+			recordHash(path, actual)
 		}
 	}
 	return isoPath, nil
+}
+
+// ISOSource says where the Windows ISO comes from. URL and File are
+// alternatives (both empty means it is already in Downloads). SHA256 is an
+// extra hash to accept for the ISO, the one Microsoft publishes for the
+// build it just linked; the pinned hash is always accepted too.
+type ISOSource struct {
+	URL, File, SHA256 string
 }
 
 func exists(path string) bool {
@@ -91,6 +108,36 @@ func ensureFile(ctx context.Context, item config.Download, path string, p Progre
 	return fetch(ctx, item.URL, path, item.Name, p)
 }
 
+// hashSuffix names the sidecar that remembers a Microsoft-published hash the
+// ISO was verified against, so a re-run of setup accepts the same file again
+// instead of deleting it for not matching the pinned hash.
+const hashSuffix = ".sha256"
+
+// recordedHash returns the hash recorded next to the ISO, or "" if none.
+func recordedHash(path string) string {
+	raw, err := os.ReadFile(path + hashSuffix)
+	if err != nil {
+		return ""
+	}
+	hash := strings.TrimSpace(string(raw))
+	if _, err := hex.DecodeString(hash); err != nil || len(hash) != 64 {
+		return ""
+	}
+	return hash
+}
+
+// recordHash is best effort: without it a re-run just fails verification.
+func recordHash(path, hash string) {
+	_ = os.WriteFile(path+hashSuffix, []byte(hash+"\n"), 0o600)
+}
+
+// HasSeedISO reports whether a local mirror already has the Windows ISO, so
+// no link is needed.
+func HasSeedISO() bool {
+	_, ok := seedFile(config.WindowsISO.Name)
+	return ok
+}
+
 // seedFile finds a same-named file in <PREFIX>SEED_DOWNLOADS (a local mirror
 // that saves a re-download). It is still sha256-verified like any other.
 func seedFile(name string) (string, bool) {
@@ -109,7 +156,7 @@ func fetch(ctx context.Context, url, target, name string, p Progress) error {
 	part := target + ".part"
 	cmd := exec.CommandContext(ctx, "curl",
 		"-fsSL", "-C", "-", "--retry", "8", "--retry-all-errors", "--retry-delay", "3",
-		"--proto", "=https", "-o", part, url)
+		"--proto", "=https", "--proto-redir", "=https", "-o", part, url)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Start(); err != nil {
@@ -235,16 +282,29 @@ func sha256File(ctx context.Context, path, name string, p Progress) (string, err
 	return hex.EncodeToString(hash.Sum(nil)), nil
 }
 
-// verifyFile checks one file against its pinned hash. A mismatching file is
-// deleted so the next run fetches it again instead of failing forever.
-func verifyFile(ctx context.Context, item config.Download, path string, p Progress) error {
+// verifyFile checks one file against its pinned hash, or any of the extra
+// accepted hashes. A mismatching file is deleted so the next run fetches it
+// again instead of failing forever.
+func verifyFile(ctx context.Context, item config.Download, path string, p Progress, accepted ...string) error {
+	_, err := checkFile(ctx, item, path, p, accepted...)
+	return err
+}
+
+// checkFile is verifyFile that also returns the file's sha256.
+func checkFile(ctx context.Context, item config.Download, path string, p Progress, accepted ...string) (string, error) {
 	actual, err := sha256File(ctx, path, item.Name, p)
 	if err != nil {
-		return err
+		return "", err
 	}
-	if strings.EqualFold(actual, item.SHA256) {
-		return nil
+	if len(accepted) == 0 {
+		accepted = []string{item.SHA256}
+	}
+	for _, want := range accepted {
+		if want != "" && strings.EqualFold(actual, want) {
+			return actual, nil
+		}
 	}
 	_ = os.Remove(path)
-	return fmt.Errorf("%w for %s: got %s, want %s (removed; expected: %s)", ErrHashMismatch, item.Name, actual, item.SHA256, item.Note)
+	_ = os.Remove(path + hashSuffix)
+	return "", fmt.Errorf("%w for %s: got %s, want %s (removed; expected: %s)", ErrHashMismatch, item.Name, actual, item.SHA256, item.Note)
 }

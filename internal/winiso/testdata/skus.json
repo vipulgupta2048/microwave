@@ -1,0 +1,28 @@
+{
+ "ValidationContainer": {
+  "Errors": []
+ },
+ "Skus": [
+  {
+   "Id": "27163",
+   "Language": "Arabic",
+   "LocalizedProductDisplayName": "Windows 11 ARM 64 26H2 26300.9457 Arabic",
+   "LocalizedLanguage": "Arabic",
+   "ProductDisplayName": "Windows 11 ARM 64 26H2 26300.9457"
+  },
+  {
+   "Id": "27162",
+   "Language": "English",
+   "LocalizedProductDisplayName": "Windows 11 ARM 64 26H2 26300.9457 English",
+   "LocalizedLanguage": "English (United States)",
+   "ProductDisplayName": "Windows 11 ARM 64 26H2 26300.9457"
+  },
+  {
+   "Id": "27169",
+   "Language": "English (United Kingdom)",
+   "LocalizedProductDisplayName": "Windows 11 ARM 64 26H2 26300.9457 English (United Kingdom)",
+   "LocalizedLanguage": "English International",
+   "ProductDisplayName": "Windows 11 ARM 64 26H2 26300.9457"
+  }
+ ]
+}
