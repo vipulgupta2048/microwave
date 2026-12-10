@@ -28,7 +28,9 @@ microwave cp ./app.zip win:C:/box/work/        host -> guest (guest paths start 
 microwave cp -r win:C:/box/work/out ./out      guest -> host
 microwave screenshot -o shot.png               PNG of the screen (800x600)
 microwave term open --host wt --shell cmd -- <command>   real terminal window (one agent at a time)
-microwave term type "text" | key enter | click 400 300 | shot -o t.png | clipboard | close
+microwave term type "text" | key enter | shot -o t.png | clipboard | close
+microwave term move 400 300 | click 400 300 [--button right|middle] [--double] | scroll 400 300 down [--amount 5] | drag 100 200 300 400
+                                               mouse; x,y are pixels of the 800x600 screenshot (0,0 top-left), out of range is rejected
 microwave down [--force]                       stop and discard the VM
 microwave reset                                down + up: a clean machine
 ```
@@ -75,4 +77,4 @@ problem, the message says how to fix it (for example run `microwave setup` once)
 
 `microwave mcp` serves the same operations over stdio: `windows_up`, `windows_down`, `windows_status`,
 `windows_exec`, `windows_copy_in`, `windows_copy_out`, `windows_screenshot` (PNG image),
-`windows_terminal_open`, `windows_type`, `windows_key`, `windows_click`, `windows_clipboard`.
+`windows_terminal_open`, `windows_type`, `windows_key`, `windows_click`, `windows_move`, `windows_scroll`, `windows_drag`, `windows_clipboard`.

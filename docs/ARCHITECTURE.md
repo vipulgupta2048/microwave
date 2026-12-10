@@ -76,7 +76,10 @@ func WaitRunning(ctx context.Context, c *Client, timeout time.Duration) error //
 func CharToKeys(r rune) ([]string, error) // qcodes, US layout
 func TypeText(ctx context.Context, c *Client, text string, gap time.Duration) error
 func SendChord(ctx context.Context, c *Client, chord string) error // "ctrl-c", "meta_l-up", "ret"
-func ClickAt(ctx context.Context, c *Client, x, y, width, height int) error // usb-tablet abs 0..0x7fff
+func MoveTo(ctx context.Context, c *Client, x, y, width, height int) error // usb-tablet abs 0..0x7fff
+func ClickAt(ctx context.Context, c *Client, x, y, width, height int, button string, count int) error
+func ScrollAt(ctx context.Context, c *Client, x, y, width, height int, direction string, amount int) error // wheel-up/down
+func DragFrom(ctx context.Context, c *Client, x1, y1, x2, y2, width, height int) error // left button, stepped moves
 func Screendump(ctx context.Context, c *Client, path string) error // PNG, absolute host path
 ```
 
@@ -171,7 +174,11 @@ func EnsureAgent(ctx context.Context) error
 func Launch(ctx context.Context, o LaunchOpts) (pid int, err error) // .cmd file launch, click + Win+Up
 func Key(ctx context.Context, name string) error   // "enter","ctrl+c","meta_l-up"
 func Type(ctx context.Context, text string) error
-func Click(ctx context.Context, x, y int) error
+func Move(ctx context.Context, x, y int) error
+func Click(ctx context.Context, x, y int, button string, double bool) error
+func Scroll(ctx context.Context, x, y int, direction string, amount int) error
+func Drag(ctx context.Context, x1, y1, x2, y2 int) error
+func CheckPoint(x, y int) error // pure; screenshot pixel space
 func Screenshot(ctx context.Context, path string) error
 func Clipboard(ctx context.Context) (string, error)
 func Close(ctx context.Context) error
@@ -211,10 +218,10 @@ stdio MCP server (`github.com/modelcontextprotocol/go-sdk`), tools that wrap
 the same functions the CLI uses: `windows_up`, `windows_down`,
 `windows_status`, `windows_exec`, `windows_copy_in`, `windows_copy_out`,
 `windows_screenshot` (returns the PNG as image content), `windows_terminal_open`,
-`windows_type`, `windows_key`, `windows_click`, `windows_clipboard`.
+`windows_type`, `windows_key`, `windows_click`, `windows_move`, `windows_scroll`, `windows_drag`, `windows_clipboard`.
 
 ### internal/cli + cmd/microwave
 Cobra. Commands: `setup`, `doctor`, `up`, `down`, `status`, `reset`,
-`exec`, `shell` (interactive), `cp`, `screenshot`, `vnc`, `term open|type|key|click|shot|clipboard|close`,
+`exec`, `shell` (interactive), `cp`, `screenshot`, `vnc`, `term open|type|key|move|click|scroll|drag|shot|clipboard|close`,
 `bench`, `mcp`, `skill`, `version`, hidden `__supervise`.
 Global flags: `--json`, `--quiet`, `--no-color`.

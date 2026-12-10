@@ -103,3 +103,39 @@ func TestParseClipboard(t *testing.T) {
 		t.Errorf("empty clipboard: %q %v %v", text, done, err)
 	}
 }
+
+func TestCheckPoint(t *testing.T) {
+	for _, ok := range [][2]int{{0, 0}, {799, 599}, {400, 300}} {
+		if err := CheckPoint(ok[0], ok[1]); err != nil {
+			t.Errorf("%v: %v", ok, err)
+		}
+	}
+	for _, bad := range [][2]int{{-1, 0}, {0, -1}, {800, 0}, {0, 600}} {
+		err := CheckPoint(bad[0], bad[1])
+		if err == nil || !strings.Contains(err.Error(), "outside the 800x600 screen") {
+			t.Errorf("%v: want out-of-range error, got %v", bad, err)
+		}
+	}
+}
+
+func TestCheckButtonAndScroll(t *testing.T) {
+	for _, button := range []string{"left", "right", "middle"} {
+		if err := CheckButton(button); err != nil {
+			t.Errorf("%s: %v", button, err)
+		}
+	}
+	if err := CheckButton("back"); err == nil {
+		t.Error("unknown button must fail")
+	}
+	if err := CheckScroll("down", 3); err != nil {
+		t.Error(err)
+	}
+	for _, bad := range []struct {
+		direction string
+		amount    int
+	}{{"left", 3}, {"up", 0}, {"up", MaxScroll + 1}} {
+		if err := CheckScroll(bad.direction, bad.amount); err == nil {
+			t.Errorf("%+v must fail", bad)
+		}
+	}
+}

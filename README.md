@@ -83,6 +83,10 @@ microwave cp -r win:C:/box/work/out ./out           # guest -> host
 microwave screenshot -o screen.png
 microwave term open --host wt --shell powershell -- 'Get-Date'   # real Windows Terminal
 microwave term type 'echo hi' && microwave term key enter
+microwave term click 400 300                        # mouse: pixels of the 800x600 screenshot, (0,0) top-left
+microwave term click 400 300 --button right         # or middle; add --double for a double-click
+microwave term move 400 300 && microwave term scroll 400 300 down --amount 5
+microwave term drag 100 200 300 400                 # left button, start to end
 microwave term clipboard                            # the desktop clipboard, as text
 microwave term shot -o term.png
 microwave shell --shell gitbash                     # interactive
@@ -109,7 +113,8 @@ hit (VM torn down if this command started it) · `130` interrupted.
 Tools: `windows_up`, `windows_down`, `windows_status`, `windows_exec`,
 `windows_copy_in`, `windows_copy_out`, `windows_screenshot` (returns the
 image), `windows_terminal_open`, `windows_type`, `windows_key`,
-`windows_click`, `windows_clipboard`, `windows_terminal_close`.
+`windows_click`, `windows_move`, `windows_scroll`, `windows_drag`,
+`windows_clipboard`, `windows_terminal_close`.
 
 **Skill.** `microwave skill > ~/.claude/skills/microwave/SKILL.md` (or your agent's
 skills folder) teaches an agent when and how to use it.

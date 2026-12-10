@@ -111,31 +111,150 @@ func absScale(value, size int) int {
 	return int(math.Round(float64(value) / float64(size) * 0x7fff))
 }
 
-// ClickAt left-clicks at screen pixel (x, y) with the usb-tablet (absolute
-// pointer). QMP abs axes run 0..0x7fff across the current display size.
-func ClickAt(ctx context.Context, c *Client, x, y, width, height int) error {
+// absEvents is the abs-axis pair that puts the usb-tablet at screen pixel
+// (x, y). QMP abs axes run 0..0x7fff across the current display size.
+func absEvents(x, y, width, height int) []any {
+	return []any{
+		map[string]any{"type": "abs", "data": map[string]any{"axis": "x", "value": absScale(x, width)}},
+		map[string]any{"type": "abs", "data": map[string]any{"axis": "y", "value": absScale(y, height)}},
+	}
+}
+
+// buttonEvent is one press or release of a QMP pointer button: left,
+// middle, right, wheel-up or wheel-down.
+func buttonEvent(button string, down bool) []any {
+	return []any{map[string]any{"type": "btn", "data": map[string]any{"button": button, "down": down}}}
+}
+
+func sendEvents(ctx context.Context, c *Client, events []any) error {
+	_, err := c.Execute(ctx, "input-send-event", map[string]any{"events": events})
+	return err
+}
+
+func checkDisplay(width, height int) error {
 	if width <= 0 || height <= 0 {
 		return fmt.Errorf("invalid display size %dx%d", width, height)
 	}
-	move := map[string]any{"events": []any{
-		map[string]any{"type": "abs", "data": map[string]any{"axis": "x", "value": absScale(x, width)}},
-		map[string]any{"type": "abs", "data": map[string]any{"axis": "y", "value": absScale(y, height)}},
-	}}
-	if _, err := c.Execute(ctx, "input-send-event", move); err != nil {
+	return nil
+}
+
+// pressGap is the pause between a button going down and up, and between
+// repeated clicks (inside Windows' double-click time).
+const pressGap = 40 * time.Millisecond
+
+// MoveTo moves the pointer to screen pixel (x, y) with the usb-tablet
+// (absolute pointer).
+func MoveTo(ctx context.Context, c *Client, x, y, width, height int) error {
+	if err := checkDisplay(width, height); err != nil {
 		return err
 	}
-	for _, down := range []bool{true, false} {
-		button := map[string]any{"events": []any{
-			map[string]any{"type": "btn", "data": map[string]any{"button": "left", "down": down}},
-		}}
-		if _, err := c.Execute(ctx, "input-send-event", button); err != nil {
-			return err
+	return sendEvents(ctx, c, absEvents(x, y, width, height))
+}
+
+// releaseTimeout bounds the best-effort button release after a failed gesture.
+const releaseTimeout = 2 * time.Second
+
+// release lets go of button on a fresh context, so a canceled or timed-out
+// gesture does not leave the guest holding it down for the next caller.
+func release(c *Client, button string) {
+	ctx, cancel := context.WithTimeout(context.Background(), releaseTimeout)
+	defer cancel()
+	_ = sendEvents(ctx, c, buttonEvent(button, false))
+}
+
+// press holds button down, waits, and lets go. If it fails after the button
+// went down, it still tries to release it.
+func press(ctx context.Context, c *Client, button string) error {
+	if err := sendEvents(ctx, c, buttonEvent(button, true)); err != nil {
+		release(c, button)
+		return err
+	}
+	if err := sleepCtx(ctx, pressGap); err != nil {
+		release(c, button)
+		return err
+	}
+	if err := sendEvents(ctx, c, buttonEvent(button, false)); err != nil {
+		release(c, button)
+		return err
+	}
+	return nil
+}
+
+// repeat presses button count times with a gap between presses (and none
+// after the last, so success is reported as soon as the gesture is done).
+func repeat(ctx context.Context, c *Client, button string, count int) error {
+	for i := 0; i < count; i++ {
+		if i > 0 {
+			if err := sleepCtx(ctx, pressGap); err != nil {
+				return err
+			}
 		}
-		if err := sleepCtx(ctx, 40*time.Millisecond); err != nil {
+		if err := press(ctx, c, button); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// ClickAt moves to screen pixel (x, y) and clicks button (left, middle or
+// right) count times, quickly enough to be a double-click when count is 2.
+func ClickAt(ctx context.Context, c *Client, x, y, width, height int, button string, count int) error {
+	if err := MoveTo(ctx, c, x, y, width, height); err != nil {
+		return err
+	}
+	return repeat(ctx, c, button, count)
+}
+
+// ScrollAt moves to screen pixel (x, y) and turns the wheel `amount` notches
+// in direction "up" or "down".
+func ScrollAt(ctx context.Context, c *Client, x, y, width, height int, direction string, amount int) error {
+	if err := MoveTo(ctx, c, x, y, width, height); err != nil {
+		return err
+	}
+	return repeat(ctx, c, "wheel-"+direction, amount)
+}
+
+// dragSteps is how many intermediate pointer positions a drag passes
+// through: apps ignore a button that jumps across the screen in one event.
+const dragSteps = 10
+
+// DragFrom presses the left button at (x1, y1), moves to (x2, y2) in steps
+// and releases there. If a step fails it still releases the button.
+func DragFrom(ctx context.Context, c *Client, x1, y1, x2, y2, width, height int) error {
+	if err := MoveTo(ctx, c, x1, y1, width, height); err != nil {
+		return err
+	}
+	if err := sleepCtx(ctx, pressGap); err != nil {
+		return err
+	}
+	if err := sendEvents(ctx, c, buttonEvent("left", true)); err != nil {
+		release(c, "left")
+		return err
+	}
+	if err := dragPath(ctx, c, x1, y1, x2, y2, width, height); err != nil {
+		release(c, "left")
+		return err
+	}
+	if err := sendEvents(ctx, c, buttonEvent("left", false)); err != nil {
+		release(c, "left")
+		return err
+	}
+	return nil
+}
+
+// dragPath moves the held pointer from (x1, y1) to (x2, y2) in dragSteps steps.
+func dragPath(ctx context.Context, c *Client, x1, y1, x2, y2, width, height int) error {
+	for step := 1; step <= dragSteps; step++ {
+		if err := sleepCtx(ctx, pressGap); err != nil {
+			return err
+		}
+		x := x1 + (x2-x1)*step/dragSteps
+		y := y1 + (y2-y1)*step/dragSteps
+		if err := MoveTo(ctx, c, x, y, width, height); err != nil {
+			return err
+		}
+	}
+	return sleepCtx(ctx, pressGap)
 }
 
 // Screendump writes the current display as PNG to an absolute host path.

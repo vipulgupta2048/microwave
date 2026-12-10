@@ -8,6 +8,8 @@ import (
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/vipulgupta2048/microwave/internal/desktop"
 )
 
 func TestServerListsEveryTool(t *testing.T) {
@@ -34,7 +36,7 @@ func TestServerListsEveryTool(t *testing.T) {
 	}
 	for _, name := range []string{"windows_up", "windows_down", "windows_status", "windows_exec", "windows_copy_in",
 		"windows_copy_out", "windows_screenshot", "windows_terminal_open", "windows_type", "windows_key",
-		"windows_click", "windows_clipboard"} {
+		"windows_click", "windows_move", "windows_scroll", "windows_drag", "windows_clipboard"} {
 		if !got[name] {
 			t.Errorf("tool %s is not registered", name)
 		}
@@ -77,5 +79,38 @@ func TestExplainBudgetOnlyNamesAnExpiredBudget(t *testing.T) {
 	err := explainBudget(expired, context.DeadlineExceeded)
 	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "budget") {
 		t.Errorf("err = %v", err)
+	}
+}
+
+func TestClickButtonValidatesWhatWasSupplied(t *testing.T) {
+	empty, right, bogus := "", "right", "side"
+	if b, err := clickButton(clickInput{}); err != nil || b != "left" {
+		t.Errorf("omitted button: %q %v", b, err)
+	}
+	if b, err := clickButton(clickInput{Button: &right}); err != nil || b != "right" {
+		t.Errorf("right button: %q %v", b, err)
+	}
+	for _, bad := range []*string{&empty, &bogus} {
+		if _, err := clickButton(clickInput{Button: bad}); err == nil {
+			t.Errorf("button %q must be rejected", *bad)
+		}
+	}
+}
+
+func TestScrollAmountValidatesWhatWasSupplied(t *testing.T) {
+	zero, five, tooMany := 0, 5, desktop.MaxScroll+1
+	if n, err := scrollAmount(scrollInput{Direction: "up"}); err != nil || n != 3 {
+		t.Errorf("omitted amount: %d %v", n, err)
+	}
+	if n, err := scrollAmount(scrollInput{Direction: "down", Amount: &five}); err != nil || n != 5 {
+		t.Errorf("amount 5: %d %v", n, err)
+	}
+	for _, bad := range []*int{&zero, &tooMany} {
+		if _, err := scrollAmount(scrollInput{Direction: "up", Amount: bad}); err == nil {
+			t.Errorf("amount %d must be rejected", *bad)
+		}
+	}
+	if _, err := scrollAmount(scrollInput{Direction: "left"}); err == nil {
+		t.Error("direction left must be rejected")
 	}
 }

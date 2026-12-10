@@ -132,7 +132,7 @@ func Launch(ctx context.Context, o LaunchOpts) (pid int, err error) {
 		return 0, err
 	}
 	err = withQMP(ctx, func(client *qmp.Client) error {
-		if err := qmp.ClickAt(ctx, client, Screen.Width/2, Screen.Height/2, Screen.Width, Screen.Height); err != nil {
+		if err := qmp.ClickAt(ctx, client, Screen.Width/2, Screen.Height/2, Screen.Width, Screen.Height, "left", 1); err != nil {
 			return err
 		}
 		if err := sleepCtx(ctx, 300*time.Millisecond); err != nil {
@@ -214,10 +214,35 @@ func Type(ctx context.Context, text string) error {
 	return withQMP(ctx, func(c *qmp.Client) error { return qmp.TypeText(ctx, c, text, typeGap) })
 }
 
-// Click clicks at screen pixel (x, y).
-func Click(ctx context.Context, x, y int) error {
+// Move moves the pointer to screen pixel (x, y).
+func Move(ctx context.Context, x, y int) error {
 	return withQMP(ctx, func(c *qmp.Client) error {
-		return qmp.ClickAt(ctx, c, x, y, Screen.Width, Screen.Height)
+		return qmp.MoveTo(ctx, c, x, y, Screen.Width, Screen.Height)
+	})
+}
+
+// Click clicks button at screen pixel (x, y); double sends two quick clicks.
+func Click(ctx context.Context, x, y int, button string, double bool) error {
+	count := 1
+	if double {
+		count = 2
+	}
+	return withQMP(ctx, func(c *qmp.Client) error {
+		return qmp.ClickAt(ctx, c, x, y, Screen.Width, Screen.Height, button, count)
+	})
+}
+
+// Scroll turns the wheel `amount` notches at screen pixel (x, y).
+func Scroll(ctx context.Context, x, y int, direction string, amount int) error {
+	return withQMP(ctx, func(c *qmp.Client) error {
+		return qmp.ScrollAt(ctx, c, x, y, Screen.Width, Screen.Height, direction, amount)
+	})
+}
+
+// Drag drags with the left button from (x1, y1) to (x2, y2).
+func Drag(ctx context.Context, x1, y1, x2, y2 int) error {
+	return withQMP(ctx, func(c *qmp.Client) error {
+		return qmp.DragFrom(ctx, c, x1, y1, x2, y2, Screen.Width, Screen.Height)
 	})
 }
 

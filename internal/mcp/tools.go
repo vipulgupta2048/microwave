@@ -312,9 +312,28 @@ type keyInput struct {
 	Key string `json:"key" jsonschema:"key or chord, e.g. enter, ctrl+c, meta_l-up"`
 }
 
+type pointInput struct {
+	X int `json:"x" jsonschema:"pixels from the left of the windows_screenshot image, 0-799"`
+	Y int `json:"y" jsonschema:"pixels from the top of the windows_screenshot image, 0-599"`
+}
+
 type clickInput struct {
-	X int `json:"x" jsonschema:"pixels from the left, 0-799"`
-	Y int `json:"y" jsonschema:"pixels from the top, 0-599"`
+	pointInput
+	Button *string `json:"button,omitempty" jsonschema:"left (default), right or middle"`
+	Double bool    `json:"double,omitempty" jsonschema:"double-click"`
+}
+
+type scrollInput struct {
+	pointInput
+	Direction string `json:"direction" jsonschema:"up or down"`
+	Amount    *int   `json:"amount,omitempty" jsonschema:"wheel notches, 1-50 (default 3)"`
+}
+
+type dragInput struct {
+	FromX int `json:"fromX" jsonschema:"start pixel from the left, 0-799"`
+	FromY int `json:"fromY" jsonschema:"start pixel from the top, 0-599"`
+	ToX   int `json:"toX" jsonschema:"end pixel from the left, 0-799"`
+	ToY   int `json:"toY" jsonschema:"end pixel from the top, 0-599"`
 }
 
 type clipboardOutput struct {
@@ -337,7 +356,13 @@ func registerDesktop(s *sdk.Server) {
 	sdk.AddTool(s, &sdk.Tool{Name: "windows_key",
 		Description: "Press a key or chord on the Windows desktop."}, pressKey)
 	sdk.AddTool(s, &sdk.Tool{Name: "windows_click",
-		Description: "Click at pixel coordinates on the 800x600 Windows screen."}, click)
+		Description: "Click at pixel coordinates of the windows_screenshot image (800x600, origin top-left); left, right or middle button, optional double-click."}, click)
+	sdk.AddTool(s, &sdk.Tool{Name: "windows_move",
+		Description: "Move the mouse to pixel coordinates of the windows_screenshot image (800x600, origin top-left)."}, move)
+	sdk.AddTool(s, &sdk.Tool{Name: "windows_scroll",
+		Description: "Turn the mouse wheel up or down at pixel coordinates of the windows_screenshot image."}, scroll)
+	sdk.AddTool(s, &sdk.Tool{Name: "windows_drag",
+		Description: "Drag with the left button from one pixel of the windows_screenshot image to another."}, drag)
 	sdk.AddTool(s, &sdk.Tool{Name: "windows_clipboard",
 		Description: "Read the guest clipboard text."}, clipboard)
 	sdk.AddTool(s, &sdk.Tool{Name: "windows_terminal_close",
@@ -413,11 +438,71 @@ func pressKey(ctx context.Context, _ *sdk.CallToolRequest, in keyInput) (*sdk.Ca
 	return nil, doneOutput{err == nil}, err
 }
 
-func click(ctx context.Context, _ *sdk.CallToolRequest, in clickInput) (*sdk.CallToolResult, doneOutput, error) {
-	if in.X < 0 || in.Y < 0 || in.X >= desktop.Screen.Width || in.Y >= desktop.Screen.Height {
-		return nil, doneOutput{}, fmt.Errorf("(%d, %d) is outside the %dx%d screen", in.X, in.Y, desktop.Screen.Width, desktop.Screen.Height)
+func move(ctx context.Context, _ *sdk.CallToolRequest, in pointInput) (*sdk.CallToolResult, doneOutput, error) {
+	if err := desktop.CheckPoint(in.X, in.Y); err != nil {
+		return nil, doneOutput{}, err
 	}
-	err := desktopCall(ctx, "click", lock.ModeDesktop, func(ctx context.Context) error { return desktop.Click(ctx, in.X, in.Y) })
+	err := desktopCall(ctx, "move", lock.ModeDesktop, func(ctx context.Context) error { return desktop.Move(ctx, in.X, in.Y) })
+	return nil, doneOutput{err == nil}, err
+}
+
+// clickButton is the button a click uses: left unless the caller named one.
+// A button that was supplied is always validated, even an empty one.
+func clickButton(in clickInput) (string, error) {
+	button := "left"
+	if in.Button != nil {
+		button = *in.Button
+	}
+	return button, desktop.CheckButton(button)
+}
+
+// scrollAmount is the notch count of a scroll: 3 unless the caller named
+// one. An amount that was supplied is always validated, even 0.
+func scrollAmount(in scrollInput) (int, error) {
+	amount := 3
+	if in.Amount != nil {
+		amount = *in.Amount
+	}
+	return amount, desktop.CheckScroll(in.Direction, amount)
+}
+
+func click(ctx context.Context, _ *sdk.CallToolRequest, in clickInput) (*sdk.CallToolResult, doneOutput, error) {
+	if err := desktop.CheckPoint(in.X, in.Y); err != nil {
+		return nil, doneOutput{}, err
+	}
+	button, err := clickButton(in)
+	if err != nil {
+		return nil, doneOutput{}, err
+	}
+	err = desktopCall(ctx, "click", lock.ModeDesktop, func(ctx context.Context) error {
+		return desktop.Click(ctx, in.X, in.Y, button, in.Double)
+	})
+	return nil, doneOutput{err == nil}, err
+}
+
+func scroll(ctx context.Context, _ *sdk.CallToolRequest, in scrollInput) (*sdk.CallToolResult, doneOutput, error) {
+	if err := desktop.CheckPoint(in.X, in.Y); err != nil {
+		return nil, doneOutput{}, err
+	}
+	amount, err := scrollAmount(in)
+	if err != nil {
+		return nil, doneOutput{}, err
+	}
+	err = desktopCall(ctx, "scroll", lock.ModeDesktop, func(ctx context.Context) error {
+		return desktop.Scroll(ctx, in.X, in.Y, in.Direction, amount)
+	})
+	return nil, doneOutput{err == nil}, err
+}
+
+func drag(ctx context.Context, _ *sdk.CallToolRequest, in dragInput) (*sdk.CallToolResult, doneOutput, error) {
+	for _, err := range []error{desktop.CheckPoint(in.FromX, in.FromY), desktop.CheckPoint(in.ToX, in.ToY)} {
+		if err != nil {
+			return nil, doneOutput{}, err
+		}
+	}
+	err := desktopCall(ctx, "drag", lock.ModeDesktop, func(ctx context.Context) error {
+		return desktop.Drag(ctx, in.FromX, in.FromY, in.ToX, in.ToY)
+	})
 	return nil, doneOutput{err == nil}, err
 }
 
